@@ -155,6 +155,22 @@ Outcomes: 8 deleted, 1 promised, 3 hold nothing, 2 refused, 4 need action, 4 tic
 - [ ] Bounces (23): still need a better address before sending, see section 13
 - [ ] Lawyer check of the new follow-up wordings
 
+## 15. Weak addresses, copies and the instant-reply watch (21 Dec)
+First run: 179 sent, 54 to a job site, automatic or marketing address, 2 to personal mailboxes. None of the 8 deletions came from those.
+- [x] `addressIssue`: personal, platform, machine, marketing. `pickAddress` only picks addresses with no issue
+- [x] Company list merged with the 300-company research: 305 companies, 185 privacy emails
+- [x] Copies (Cc) to up to 4 other good addresses at the same business, for businesses found in the inbox
+- [x] Only a weak address: still sent, card says so; job-site senders looked up on the list by name first
+- [x] Check my replies: "Sent to the wrong kind of address" group; re-send when the list has their privacy address
+- [x] Watch for instant replies for 10 minutes after sending; re-send to the address they name, on a press
+- [x] Fixed: the confirmed contacts in data/contacts.json were dropped at sign-in, so the scan never used them
+- [ ] Not tested on real Gmail yet, including the watch's search timing and Gmail's `after:<seconds>` search
+- [ ] Weak rows are selected by default and count toward the 25 a run. Decide whether they should
+- [ ] Job-site lookups by name miss ones where the business is only in the address ("costcorecruitment@...", "wesfarmerscorporate-connect@...")
+- [ ] 48 businesses in research/needs-right-address.json (local only) still need a privacy address
+- [ ] The 2,000-company list replaces this one when it's ready
+- [ ] Outlook: no watch and no Check my replies yet
+
 ## Waiting on you
 - [ ] Microsoft app registration (Entra) and its client ID for MICROSOFT_CLIENT_ID
 - [ ] Test Outlook accounts: one Outlook.com or Hotmail, one Microsoft 365 work or school

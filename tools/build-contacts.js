@@ -7,9 +7,12 @@
 const fs = require('fs'), path = require('path');
 const DB = require('../js/lib.js');
 const src = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const onMainList = {};
+require('../data/companies.json').companies.forEach(c => c.domains.forEach(d => { onMainList[DB.baseDomain(d)] = true; }));
 const out = [];
 for (const c of src.contacts) {
   if (c.status !== 'confirmed' || c.heldBack) continue;
+  if (c.domains.some(d => onMainList[DB.baseDomain(d)])) continue; // now on the main company list
   if (!DB.isEmail(c.privacyEmail) || !/^https:\/\//.test(c.sourceUrl)) throw new Error('bad entry: ' + c.name);
   out.push({ name: c.name, domains: c.domains.map(d => DB.baseDomain(d)).filter((d, i, a) => a.indexOf(d) === i), privacyEmail: c.privacyEmail,
     requestFormUrl: c.requestFormUrl || null, sourceUrl: c.sourceUrl, checkedOn: src.checkedOn, note: c.appNote || '' });

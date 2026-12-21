@@ -29,6 +29,7 @@
   var SUMMARY_DOMAIN = DEMO ? 'stickybeak.example' : String(CFG.SUMMARY_DOMAIN || '').toLowerCase();
   var GROUPS = [
     ['needs', 'They need something', 'Answer with details we already have. We never send ID.'],
+    ['weak', 'Sent to the wrong kind of address', 'These went to a marketing, automatic or job-site address, because it was the only one we found. If our list now has their privacy address, we send the same request there.'],
     ['moved', 'Went to the wrong inbox', 'An automatic reply said the person has left, nobody reads that mailbox, or another team handles it. Send the same request to the right address.'],
     ['refused', 'They said no', 'Some businesses must keep records by law. Ask them to delete everything else, and the rest when the time is up.'],
     ['unsure', 'Not sure: you tell us', 'We couldn’t tell what these replies mean. Read them and choose.'],
@@ -41,6 +42,7 @@
   ];
   var STATUS_OPTIONS = [['deleted', 'They deleted it'], ['promised', 'They said they will'], ['nothing', 'They hold nothing'], ['needs', 'They need something'],
     ['moved', 'Wrong inbox'], ['refused', 'They said no'], ['noreply', 'Still waiting']];
+  // 'weak' is never chosen by the person: it comes from the address the request went to.
 
   var S, V, idx, byId = {};
 
@@ -222,11 +224,32 @@
     }
     V.requests = list.map(function (r) {
       r.replies = []; r.result = null; r.follow = null; r.followOn = false; r.bounce = null;
+      weakCheck(r);
       r.shared = !!(r.sent && A.review() && String(r.sent.replyTo || '').toLowerCase().indexOf(A.review()) !== -1);
       return r;
     });
     var fake = V.fakeIgnored ? ' We ignored ' + plural(V.fakeIgnored, 'email', 'emails') + ' that looked like a Stickybeak summary but wasn’t from us.' : '';
     $('checkSource').textContent = (V.source === 'summary' ? 'We found your Stickybeak summary.' : 'We didn’t find a summary we could trust, so we used your Sent mail.') + fake;
+  }
+
+  /*
+   * A request that went to a marketing, automatic or job-site address (never a personal one: those were typed on purpose).
+   * r.weak is what's wrong with the address. r.better is the business's privacy address, if our list has one now:
+   * found by the address's web address, or by the business name we put on the To line for job-site sends.
+   */
+  function weakCheck(r) {
+    r.weak = ''; r.better = null;
+    var f = r.sent && DB.parseFrom(r.sent.to);
+    if (!f) return;
+    var issue = window.DBFind.addressIssue(f.email);
+    if (!issue || issue === 'personal') return;
+    r.weak = issue;
+    var F = window.DBFind, c = r.company;
+    var hit = !c.synthetic ? c : F.isPlatform(f.domain) ? F.companyByName(f.name || c.name, S.companies) : DB.matchCompany(f.domain, idx);
+    var dir = !hit && !F.isPlatform(f.domain) ? (S.contactDir || {})[DB.baseDomain(f.domain)] : null;
+    var email = String((hit && hit.privacyEmail) || (dir && dir.privacyEmail) || '').toLowerCase();
+    if (email && DB.isEmail(email) && email !== f.email && !F.addressIssue(email)) r.better = { email: email, name: (hit || dir).name };
+    if (r.better && c.synthetic && hit) r.company = Object.assign({}, c, { name: hit.name });
   }
 
   function after(dateIso) {
@@ -306,6 +329,8 @@
     // Replies from before the request was last sent belong to the old address.
     var replies = req.replies.filter(function (m) { return !req.sent || m.date >= req.sent.date - 60000; })
       .sort(function (a, b) { return b.date - a.date; });
+    // A weak address with no real answer: the address is the problem, whether it bounced or just went quiet.
+    if (!replies.length && req.weak) return { status: 'weak', bounced: !!req.bounce };
     if (!replies.length && req.bounce) return { status: 'bounced' };
     if (!replies.length) return { status: 'noreply', received: false };
     // The newest reply that says something. An automatic "we got it" means still waiting.
@@ -315,6 +340,7 @@
       ticket = ticket || c.ticket || '';
       if (c.status !== 'received') { c.reply = replies[i]; c.ticket = c.ticket || ticket; return c; }
     }
+    if (req.weak) return { status: 'weak', reply: replies[0] }; // only an automatic "we got it" came back
     return { status: 'noreply', received: true, reply: replies[0], ticket: ticket };
   }
 
@@ -343,7 +369,7 @@
     if (!c.synthetic && c.privacyEmail && c.privacyEmail.toLowerCase() !== was) return { email: c.privacyEmail.toLowerCase(), same: true, listed: true };
     return window.DBFind.redirectFor(res.addresses || [], { from: (DB.parseFrom(res.reply && res.reply.from) || {}).email, sentTo: was, user: S.user.email, domains: c.domains });
   }
-  function redo(res) { return res.status === 'bounced' || res.status === 'moved'; }
+  function redo(res) { return res.status === 'bounced' || res.status === 'moved' || res.status === 'weak'; }
 
   function draftFollow(req) {
     var res = req.result, c = req.company;
@@ -360,8 +386,15 @@
           req.newAddress = sg && sg.same ? sg.email : '';
         }
       }
+      if (res.status === 'weak' && req.newAddress === undefined) req.newAddress = req.better ? req.better.email : '';
+      if (res.status === 'moved' && !req.newAddress && req.better && !req.movedTried) { req.movedTried = true; req.newAddress = req.better.email; }
       if (req.closed) { req.note = 'We couldn’t reach them. Nothing more to send.'; return; }
-      if (req.newAddress && req.sent) { req.resend = true; req.follow = req.sent.text; req.followOn = true; }
+      if (req.newAddress && req.sent) {
+        req.resend = true; req.followOn = true;
+        // The same request with one opening line saying where it first went, and why it's coming again.
+        req.follow = res.status === 'bounced' ? req.sent.text : DB.followUp('resend', c, S.user, req,
+          { original: req.sent.text, was: sentTo(req), why: res.status === 'weak' ? req.weak : res.kind === 'left' ? 'left' : 'unread', noAccount: opts.noAccount, ask: req.ask });
+      } else if (res.status === 'weak') req.note = 'We don’t know their privacy email yet. Our list keeps growing, so check again later.';
       return;
     }
     if (req.missing && res.status === 'noreply') { req.note = 'We couldn’t find this request in your Sent mail, so we can’t chase it up from here.'; return; }
@@ -470,14 +503,16 @@
       row.append(el('button', { class: 'link', text: 'Check my inbox for this company', onclick: function () { checkInbox(req); } }));
     }
     if (redo(res)) {
-      var moved = res.status === 'moved', sg = moved ? req.suggested : null, was = sentTo(req) || 'them';
+      var moved = res.status === 'moved', weak = res.status === 'weak', sg = moved ? req.suggested : null, was = sentTo(req) || 'them';
       var aid = 'addr-' + req.ref, hint = el('small', { text:
+        weak ? (req.better ? 'Their privacy address, from their own privacy page.' : 'If you know their privacy address, type it in.') :
         moved ? (sg && sg.listed ? 'Their privacy address, from their own privacy page.' :
           sg && sg.same ? 'This address was in their reply. Check it against the reply before sending.' :
           sg ? 'Their reply mentions ' + sg.email + ', which is at a different web address. Type it in only if you’re sure it’s theirs.' :
           'Their reply didn’t give another address. Look for “privacy” at the bottom of their website.') :
         c.synthetic ? 'From your emails, so it may be out of date.' : 'The address on our list. Tell us if you find a newer one.' });
-      row.append(el('p', { class: 'meta', text: moved ?
+      row.append(el('p', { class: 'meta', text: weak ?
+        'Your request went to ' + was + ', ' + window.DBFind.ISSUE_WORDS[req.weak] + (res.bounced ? ', and it bounced.' : ', so it may never be read.') : moved ?
         (res.kind === 'left' ? 'The person at ' + was + ' has left, so nobody will act on your request there.' :
           res.kind === 'wrong' ? was + ' isn’t the team that handles this. They pointed somewhere else.' :
           res.kind === 'other' ? 'Your request needs to go somewhere other than ' + was + '.' :
@@ -641,7 +676,7 @@
   }
 
   // The update summary: where each request is up to, with the original references and dates.
-  var UPDATE_STATUS = { deleted: 'deleted', nothing: 'deleted', needs: 'needs', refused: 'refused', noreply: 'noreply', unsure: 'noreply', bounced: 'noreply', moved: 'noreply', promised: 'noreply' };
+  var UPDATE_STATUS = { deleted: 'deleted', nothing: 'deleted', needs: 'needs', refused: 'refused', noreply: 'noreply', unsure: 'noreply', bounced: 'noreply', moved: 'noreply', weak: 'noreply', promised: 'noreply' };
   function updatePayload() {
     var items = V.requests.filter(function (r) { return r.status !== 'failed' && r.result && UPDATE_STATUS[r.result.status]; }).map(function (r) {
       var o = { ref: r.ref, ask: r.ask === 'strip' ? 'strip' : 'delete', date: r.date, status: UPDATE_STATUS[r.result.status] };

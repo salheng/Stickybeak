@@ -26,6 +26,10 @@ window.DELETEBOT_CONFIG = Object.freeze({
   // The most emails one run will send. A burst from one mailbox, with bounces coming back, gets accounts limited.
   MAX_EMAILS_PER_RUN: 25,
 
+  // After sending, keep access for this many minutes and watch for instant replies (bounces, "I've left",
+  // "nobody reads this mailbox"), so the request can go to the right address straight away. 0 turns it off.
+  WATCH_MINUTES: 10,
+
   // Limited mode: Gmail's "metadata" permission only. Stickybeak reads senders, subjects
   // and dates, never what's inside, and can't search. So: full scan only, no member
   // numbers, no Stickybeak folder, and no "Check my replies". First visit only.

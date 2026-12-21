@@ -102,10 +102,14 @@ test('every local script and stylesheet link carries its current fingerprint (ru
   }
 });
 
-test('the first scan step covers 100 Australian and 50 global companies', () => {
-  assert.equal(list.filter(c => c.region === 'AU').length, 100);
-  assert.equal(list.filter(c => c.region === 'global').length, 50);
-  assert.equal(list.length, 150);
+test('the list: 305 companies, each Australian or global, at least 180 with a privacy email', () => {
+  assert.equal(list.filter(c => c.region === 'AU').length + list.filter(c => c.region === 'global').length, list.length);
+  assert.equal(list.length, 305);
+  assert.ok(list.filter(c => c.privacyEmail).length >= 180);
+});
+
+test('no contact is used from research that still needs a manual check, unless we confirmed it ourselves since', () => {
+  for (const c of list) if (c.verified === 'needs a manual check' && (c.privacyEmail || c.requestFormUrl)) assert.ok(c.playbook.lastReviewed, c.id);
 });
 
 test('contacts.json: every contact has an address, its own source page, a checked date, and domains used once', () => {

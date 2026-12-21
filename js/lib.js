@@ -583,7 +583,14 @@
     var irt = cleanHeader(opts.inReplyTo || '');
     if (irt && !MSGID_RE.test(irt)) irt = '';
     var encodedBody = quotedPrintable(body);
-    var head = ['To: ' + to];
+    // Copies: other good addresses at the same business. Never the main address twice, at most 4.
+    var seenCc = {}, cc = (opts.cc || []).map(function (c) { return cleanHeader(c).toLowerCase(); }).filter(function (c) {
+      if (!c || c === to.toLowerCase() || seenCc[c]) return false;
+      if (!isEmail(c)) throw new Error('Not a valid copy address');
+      seenCc[c] = true; return true;
+    }).slice(0, 4);
+    var head = ['To: ' + toHeader(to, opts.toName)];
+    if (cc.length) head.push('Cc: ' + cc.join(', '));
     if (replyTo.length) head.push('Reply-To: ' + replyTo.join(', '));
     if (irt) head.push('In-Reply-To: ' + irt);
     if (refs.length) head.push('References: ' + refs.join(' '));
@@ -597,6 +604,16 @@
     ]).join('\r\n');
   }
 
+  /*
+   * "Coles Careers" <x@jobsite.example>: the business a job-site address was for, so a later visit knows.
+   * Plain names are quoted. Anything else is an RFC 2047 encoded word, which must not be quoted.
+   */
+  function toHeader(to, name) {
+    name = cleanHeader(name || '').replace(/[<>@,;:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70);
+    if (!name) return to;
+    if (/^[\x20-\x7e]*$/.test(name)) return '"' + name.replace(/[\\"]/g, '') + '" <' + to + '>';
+    return '=?UTF-8?B?' + b64(utf8Bytes(name)) + '?= <' + to + '>';
+  }
   function rawForGmail(to, subject, body, opts) { return b64url(buildMime(to, subject, body, opts)); }
 
   /* ---------- References and reply addresses ---------- */
@@ -915,9 +932,10 @@
     return m ? +m[3] + ' ' + MONTH_NAMES[+m[2] - 1] + ' ' + m[1] : String(iso || '');
   }
   /*
-   * kind: id | info | form | self | confirm | refused | promised | chase
+   * kind: id | info | form | self | confirm | refused | promised | resend | chase
    * opts: member, noAccount, asked (details they asked for), law (they said the law makes them keep records),
-   *       ticket (their own reference number), ask ('strip' keeps the account open)
+   *       ticket (their own reference number), ask ('strip' keeps the account open),
+   *       resend only: original (the request as sent), was (where it first went), why (marketing | machine | platform | left | unread | bounce)
    */
   function followUp(kind, company, user, req, opts) {
     opts = opts || {};
@@ -965,6 +983,20 @@
         '- stop using what you keep for marketing or anything else, and stop sharing it\n' +
         '- delete or de-identify what\u2019s left as soon as the time you must keep it ends, and tell me roughly when that will be\n\n' +
         'A short reply confirming these is all I need.';
+    } else if (kind === 'resend') {
+      // The same request, sent again to a better address. One opening line says where it first went and why.
+      var why = { marketing: 'a marketing address', machine: 'an automatic address', platform: 'a job or booking site address', personal: 'the wrong address',
+        left: 'someone who has since left', unread: 'a mailbox that isn\u2019t monitored', bounce: 'an address that no longer works' }[opts.why] || 'a different address';
+      var was = isEmail(cleanHeader(opts.was || '')) ? cleanHeader(opts.was) : '';
+      var line = 'I first sent this request on ' + longDate(req.date) + (was ? ' to ' + was : '') + ', which turned out to be ' + why +
+        ', so I\u2019m sending it to you to make sure it reaches the right team.';
+      var orig = String(opts.original || '').replace(/\r/g, '');
+      var cut = orig.indexOf('\n\n');
+      // Keeps the original greeting, then the new line, then the request exactly as it was.
+      if (/^(hi|hello|dear)\b/i.test(orig) && cut !== -1 && cut < 120) return orig.slice(0, cut) + '\n\n' + line + orig.slice(cut);
+      if (orig) return 'Hi ' + company.name + (opts.noAccount ? '' : ' privacy team') + ',\n\n' + line + '\n\n' + orig;
+      body = line + '\n\nPlease ' + (strip ? 'delete the personal information you no longer need' : opts.noAccount ? 'delete my personal information' : 'close my account and delete my personal information') +
+        '. ' + details + '\n\nOnce it\u2019s done, please let me know what you deleted, and what you kept and why.';
     } else if (kind === 'promised') {
       body = 'Thanks for your help with my privacy request (' + req.ref + yours + ').\n\nYou let me know it would be actioned. Could you please confirm it\u2019s now done, and tell me what you deleted, and what you kept and why?';
     } else {
