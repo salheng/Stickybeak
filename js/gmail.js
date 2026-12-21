@@ -1,5 +1,5 @@
 /*
- * Gmail API client for DeleteBot. Runs in the browser only.
+ * Gmail API client for Stickybeak. Runs in the browser only.
  * The access token is passed in from memory and never stored.
  */
 (function (root, factory) {
@@ -423,7 +423,7 @@
     };
   };
 
-  /* ---------- DeleteBot folder (label + filter) ---------- */
+  /* ---------- Stickybeak folder (label + filter) ---------- */
 
   // Reuses a label with the same name if there is one. Needs gmail.labels.
   GmailClient.prototype.ensureLabel = async function (name) {
@@ -443,7 +443,7 @@
     }
   };
 
-  // Moves mail sent to the +deletebot address into the label, skipping the inbox. Needs gmail.settings.basic.
+  // Moves mail sent to the +stickybeak address into the label, skipping the inbox. Needs gmail.settings.basic.
   // Gmail answers the filter list with 204 and no body when there are no filters yet, so an empty reply means none.
   GmailClient.prototype.ensureFilter = async function (to, labelId) {
     var r = await this.call('settings/filters', { method: 'GET' });

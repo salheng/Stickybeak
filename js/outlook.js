@@ -1,5 +1,5 @@
 /*
- * Outlook client for DeleteBot (Outlook.com, Hotmail, Live and Microsoft 365), through Microsoft Graph.
+ * Outlook client for Stickybeak (Outlook.com, Hotmail, Live and Microsoft 365), through Microsoft Graph.
  * Runs in the browser only. The access token is passed in from memory and never stored.
  *
  * It offers the same methods as GmailClient, so the rest of the app doesn't need to know which one it has.
@@ -430,7 +430,7 @@
     };
   };
 
-  // No DeleteBot folder on Outlook yet. The app checks provider before asking for one.
+  // No Stickybeak folder on Outlook yet. The app checks provider before asking for one.
   OutlookClient.prototype.ensureLabel = function () { return Promise.reject(OError('Not available on Outlook', 'unsupported')); };
   OutlookClient.prototype.ensureFilter = function () { return Promise.reject(OError('Not available on Outlook', 'unsupported')); };
   OutlookClient.prototype.ensureQueryFilter = function () { return Promise.reject(OError('Not available on Outlook', 'unsupported')); };

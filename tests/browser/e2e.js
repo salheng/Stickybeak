@@ -1,4 +1,4 @@
-// Browser check for DeleteBot. Usage: node e2e.js [shotsDir]
+// Browser check for Stickybeak. Usage: node e2e.js [shotsDir]
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const BASE = process.env.BASE || 'http://localhost:8080/';
@@ -148,7 +148,7 @@ async function storageEmpty(page) {
     const pre = await page.$eval('#slist [data-company="perkpile"] pre', p => p.textContent);
     check(!pre.includes('using Stickybeak'), 'tag off respected');
     check(/Subject: Privacy request: .* \[DB-[2-9A-HJKMNP-Z]{5}\]/.test(pre), 'subject has a DB reference');
-    check(pre.includes('Reply-To: alex.nguyen+deletebot@example.com, replies@deletebot.example'), 'share yes: both Reply-To addresses');
+    check(pre.includes('Reply-To: alex.nguyen+stickybeak@example.com, replies@stickybeak.example'), 'share yes: both Reply-To addresses');
     check(pre.includes('Email on the account: alex.nguyen@example.com') && pre.includes('please ask for it all in one reply'), 'stronger first email');
     const statuses = await page.$$eval('#slist .status', a => a.map(x => x.textContent));
     check(statuses.length > 5 && statuses.every(s => s === 'Sent'), 'all demo statuses sent: ' + statuses.join(','));
@@ -159,7 +159,7 @@ async function storageEmpty(page) {
     await page.waitForSelector('#done:not([hidden])');
     check(await page.isVisible('#finishBox') && (await page.textContent('#finishBox')).includes('Formfold Tickets'), 'form-only company under Finish this yourself');
     check((await page.textContent('#summaryBox')).includes('Your data deletion requests have been sent') || (await page.textContent('#summaryBox')).includes('In the real thing'), 'demo summary preview');
-    check((await page.textContent('#watchText')).includes('Replies skip your inbox. Check your DeleteBot folder, because some companies set a deadline to confirm.'), 'last screen folder line');
+    check((await page.textContent('#watchText')).includes('Replies skip your inbox. Check your Stickybeak folder, because some companies set a deadline to confirm.'), 'last screen folder line');
     check((await page.textContent('#summaryBox')).includes('summary'), 'summary box shown');
     const share = await page.textContent('#shareText');
     check(/I just asked \d+ companies to delete my data\./.test(share) && !share.includes('PerkPile'), 'share has number only: ' + share);
@@ -315,7 +315,7 @@ async function storageEmpty(page) {
     check(await page.$eval(row('x:harbourside-realty.com.au') + ' .foot .addr', p => p.textContent.includes('info@harbourside-realty.com.au')), 'changed address used');
     await page.click('#toConfirm');
     check((await page.textContent('#confSend')) === 'Show what would be sent', 'dry run button label');
-    await page.check('input[name=checkin][value=yes]');
+    check(await page.isHidden('#sumOnRow') && await page.isHidden('#checkinQ'), 'no service set up: summary and check-ins are not offered');
     await page.click('#confSend');
     await page.waitForSelector('#send:not([hidden])');
     await page.waitForFunction(() => !document.querySelector('#toDone').disabled);
@@ -330,7 +330,8 @@ async function storageEmpty(page) {
     check((await page.textContent('#revokeBox')).includes('Gmail access is gone'), 'revoke reported');
     check(await page.isHidden('#conn'), 'disconnect bar hidden after revoke');
     check(await page.$eval('#sentList', s => s.textContent.includes('To: kmartprivacyofficer@kmart.com.au') && s.textContent.includes('To: info@harbourside-realty.com.au')), 'shows what would be sent');
-    check((await page.textContent('#summaryBox')).includes('Sending was off'), 'dry run: no summary sent');
+    check(await page.isHidden('#summaryBox'), 'no service set up: no summary box');
+    check(await page.isHidden('#keepSum') && await page.isHidden('#keepCheck') && await page.isHidden('#keepShare') && (await page.textContent('#keep')).startsWith('We keep nothing') && !(await page.textContent('#keep')).includes('unless'), 'what we keep lists only what this build does');
     check(log.includes('TOKENINFO') && (await page.textContent('#revokeBox')).includes('old access no longer works'), 'old token checked dead');
     await page.screenshot({ path: SHOTS + '/9-dryrun-done.png', fullPage: true });
     check(await storageEmpty(page), 'gmail: nothing stored');
@@ -498,24 +499,24 @@ async function storageEmpty(page) {
     const n = await page.evaluate(() => DBApp.state().rows.filter(r => r.choice && r.choice !== 'skip' && r.company.privacyEmail).length);
     await page.click('#toConfirm');
     check(await page.$('#confShare .sharebox') === null, 'share not asked twice once answered');
-    await page.check('input[name=checkin][value=no]');
+    check(await page.isHidden('#checkinQ') && await page.isVisible('#keepShare') && await page.isHidden('#keepSum'), 'share offered, summary and check-ins not');
     await page.click('#confSend');
     await page.waitForSelector('#send:not([hidden])');
     await page.waitForFunction(() => !document.querySelector('#toDone').disabled && window.__gis.revoked.length > 0, null, { timeout: 30000 });
     const asked = await page.evaluate(() => __gis.requested);
     check(asked.some(s => s.includes('gmail.send') && s.includes('gmail.labels') && s.includes('gmail.settings.basic')), 'send, labels and settings asked at send time');
-    check(box.labels.some(l => l.name === 'DeleteBot'), 'DeleteBot label created');
+    check(box.labels.some(l => l.name === 'Stickybeak'), 'Stickybeak label created');
     const f = box.filters[0];
-    check(f && f.criteria.to === 'alex+deletebot@example.com' && f.action.addLabelIds[0] === box.labels.find(l => l.name === 'DeleteBot').id && f.action.removeLabelIds[0] === 'INBOX', 'filter moves +deletebot mail out of the inbox');
+    check(f && f.criteria.to === 'alex+stickybeak@example.com' && f.action.addLabelIds[0] === box.labels.find(l => l.name === 'Stickybeak').id && f.action.removeLabelIds[0] === 'INBOX', 'filter moves +stickybeak mail out of the inbox');
     const sent = box.sent.map(x => x.raw);
     check(sent.length === n, 'one send per company: ' + sent.length + ' vs ' + n);
-    check(sent.every(r => /^Reply-To: alex\+deletebot@example\.com, review@ours\.example\r?$/m.test(r)), 'share yes: Reply-To has both addresses');
+    check(sent.every(r => /^Reply-To: alex\+stickybeak@example\.com, review@ours\.example\r?$/m.test(r)), 'share yes: Reply-To has both addresses');
     const refs = sent.map(r => (r.match(/\[(DB-[A-Z0-9]{5})\]/) || [])[1]);
     check(refs.every(Boolean) && new Set(refs).size === refs.length, 'each request has its own reference');
     const refFilters = box.filters.filter(x => x.criteria.query);
     const filed = refFilters.map(x => x.criteria.query).join(' ');
     check(refFilters.length >= 1 && refs.every(r => filed.includes('"' + r + '"')), 'every reference is in a filter, for replies that ignore Reply-To');
-    check(refFilters.every(x => x.action.addLabelIds[0] === box.labels.find(l => l.name === 'DeleteBot').id && x.action.removeLabelIds[0] === 'INBOX'), 'reference filters file into DeleteBot and skip the inbox');
+    check(refFilters.every(x => x.action.addLabelIds[0] === box.labels.find(l => l.name === 'Stickybeak').id && x.action.removeLabelIds[0] === 'INBOX'), 'reference filters file into Stickybeak and skip the inbox');
     check(sent.some(r => /Subject: Privacy request: please delete my personal information \[DB-/.test(r)), 'forgotten businesses get their own subject');
     check(!sent.some(r => /licence|payslip|passport/i.test(r.split('\n').filter(l => /^(Subject|To):/.test(l)).join(''))), 'no document names in headers');
     check(await page.isHidden('#retry'), 'no retry offered when all sent');
@@ -592,7 +593,7 @@ async function storageEmpty(page) {
     await page.waitForSelector('#liveDone:not([hidden])', { timeout: 60000 });
     await page.click('#toReview');
     await page.click('#toConfirm');
-    await page.check('input[name=checkin][value=no]');
+    
     await page.click('#confSend');
     await page.waitForSelector('#folderAsk[open]', { timeout: 10000 });
     check(box.sent.length === 0, 'folder failed: nothing sent before asking');
@@ -600,7 +601,7 @@ async function storageEmpty(page) {
     await page.waitForFunction(() => !document.querySelector('#toDone').disabled && window.__gis.revoked.length > 0, null, { timeout: 30000 });
     const sent = box.sent.map(x => x.raw);
     check(sent.length > 0 && sent.every(r => !r.includes('ours.example')), 'share no: review address appears nowhere');
-    check(sent.every(r => /^Reply-To: alex\+deletebot@example\.com\r?$/m.test(r)), 'share no: Reply-To is only the +deletebot address');
+    check(sent.every(r => /^Reply-To: alex\+stickybeak@example\.com\r?$/m.test(r)), 'share no: Reply-To is only the +stickybeak address');
     await page.click('#toDone');
     check((await page.textContent('#folderBox')).includes('replies will come to your inbox'), 'folder failure explained');
     check(!(await page.textContent('#watchText')).includes('skip your inbox'), 'no folder claim when it failed');
@@ -664,7 +665,7 @@ async function storageEmpty(page) {
     await page.waitForSelector('#checkActs:not([hidden])', { timeout: 20000 });
     check(await page.isVisible('#checkShare .sharebox'), 'share question asked again on the second visit, after sign-in');
     const src = await page.textContent('#checkSource');
-    check(src.includes('found your DeleteBot summary') && src.includes('ignored 1 email'), 'trusted summary used, fake ignored: ' + src);
+    check(src.includes('found your Stickybeak summary') && src.includes('ignored 1 email'), 'trusted summary used, fake ignored: ' + src);
     const groups = await page.$$eval('#checkGroups h2', a => a.map(x => x.textContent));
     check(['They need something', 'They said no', 'Not sure: you tell us', 'No reply yet', 'Didn’t arrive', 'They say it’s deleted', 'Not sent last time'].every(g => groups.includes(g)), 'reply groups: ' + groups.join(' | '));
     check(!(await page.textContent('#checkGroups')).includes('Banksia'), 'fake summary company not used');
@@ -732,7 +733,7 @@ async function storageEmpty(page) {
     check(hv && hv.inReplyTo === '<reply-harvestlane@harvestlane.example>' && hv.refs.includes('@mail.gmail.example>') && /^Re: /.test(hv.subject), 'follow-up in the same thread with threading headers');
     check(out.find(o => o.threadId === 'thread-sliceparade'), 'unclear reply answered in the original request thread');
     check(new Set(out.map(o => o.threadId || o.to)).size === out.length, 'one follow-up per company: ' + out.map(o => o.threadId).join(','));
-    check(out.every(o => o.replyTo === 'alex.nguyen+deletebot@example.com'), 'follow-ups: Reply-To is +deletebot only (share no)');
+    check(out.every(o => o.replyTo === 'alex.nguyen+stickybeak@example.com'), 'follow-ups: Reply-To is +stickybeak only (share no)');
     check(!out.some(o => o.threadId === 'thread-voltcave'), 'no chase-up before 7 days');
     const resent = out.find(o => o.to === 'info@harbourview-realty.example');
     check(resent && !resent.threadId && !resent.inReplyTo && /^Privacy request: please delete my personal information \[DB-/.test(resent.subject), 'bounced request sent again, new address, original subject');
@@ -743,7 +744,7 @@ async function storageEmpty(page) {
     check(better && !better.threadId && /\[DB-/.test(better.subject), 'weak-address request re-sent to the listed privacy address, same reference');
     check(!out.some(o => /saltmarsh/.test(o.to)), 'nothing re-sent where no better address is known');
     check(!out.some(o => o.threadId === 'thread-deskdot' || o.threadId === 'thread-ticketmoth'), 'nothing sent for a promise under 30 days or for nothing held');
-    check((await page.textContent('#summaryBox2')).includes('Your DeleteBot update'), 'update summary built after access ends');
+    check((await page.textContent('#summaryBox2')).includes('Your Stickybeak update'), 'update summary built after access ends');
     check(/Send all \(\d+\)/.test(before), 'send all count: ' + before);
     check((await page.textContent('#revokeBox2')).includes('access would end here'), 'second visit ends access (demo)');
     check(await page.isHidden('#checkActs'), 'send all cannot be pressed twice');
@@ -769,7 +770,7 @@ async function storageEmpty(page) {
     await page.click('#shareFwd .btn:not(.alt)');
     await page.waitForFunction(() => document.querySelector('#shareFwd').textContent.includes('sent to our team'));
     const fw = await page.evaluate(() => DBApp.state().gmail.box.sent.map(m => m.raw));
-    check(fw.length === 1 && /^To: replies@deletebot\.example/m.test(fw[0]), 'forwarded to the review address only');
+    check(fw.length === 1 && /^To: replies@stickybeak\.example/m.test(fw[0]), 'forwarded to the review address only');
     check((await page.textContent('#revokeBox2')).includes('access would end here'), 'access removed after forwarding');
     check(errors.length === 0, 'share-yes second visit errors: ' + errors.join(' / '));
     await ctx.close();

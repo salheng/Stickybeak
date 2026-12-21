@@ -1,5 +1,5 @@
 /*
- * DeleteBot finder: works out who the person has dealt with, from email headers.
+ * Stickybeak finder: works out who the person has dealt with, from email headers.
  * Simple word rules only. No AI. No DOM. Tested in Node.
  *
  *  - senderKey / partyKeys: one key per business (base domain) or per person (full address on shared domains)

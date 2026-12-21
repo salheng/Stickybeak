@@ -131,7 +131,19 @@ The first real run sent 180 emails; about 48 went to addresses nobody reads (no-
 - [ ] Businesses that only take a web form: show the form link on the row
 - [ ] Open directory (datarequests.org, CC0, 3,090 companies) is Europe-focused: 4 of 179 organisations in the run. Useful as leads for hand-checks, not for sending
 
-## 14. From the first real replies (18 to 21 Dec: 34 answers out of 179 sent)
+## 14. Opening to the public (21 Dec)
+- [x] Live on trystickybeak.com (and www); Google sign-in origin added
+- [x] Summary email, check-ins and shared replies are hidden until the service exists (SERVICE_URL, REVIEW_ADDRESS)
+- [x] Privacy policy and terms match the site: both reply filters, forgotten businesses, Cloudflare, Have I Been Pwned
+- [x] GOOGLE-VERIFICATION.md: scope justifications, consent screen fields, video script
+- [ ] Google verification: verify the domain in Search Console, fill the consent screen, record the video, submit
+- [ ] Privacy policy: contact address, Cloudflare log retention, remove the "Draft" banner after the legal read
+- [x] Gmail folder, reply address (+stickybeak) and summary renamed to Stickybeak; old +deletebot replies and old summaries still read
+- [x] LAUNCH-DRAFTS.md: contact address steps and text, host wording, brief and sample emails for the legal read
+- [ ] Remember past runs, so a second scan doesn't offer businesses already asked
+- [ ] Add the trystickybeak.com routes to wrangler.jsonc
+
+## 15. From the first real replies (18 to 21 Dec: 34 answers out of 179 sent)
 Outcomes: 8 deleted, 1 promised, 3 hold nothing, 2 refused, 4 need action, 4 ticket only, 12 automatic replies (left, unmonitored, wrong inbox), 23 bounced.
 - [x] Check my replies also searches by request reference, not only the +deletebot address: automatic replies go back to the plain address and were being missed
 - [x] New outcomes: wrong inbox (send again to the address in the reply, filled in only when it's at the same business), they said they will (ask for confirmation after 30 days), hold nothing, deleted but kept what the law requires

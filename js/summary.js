@@ -1,5 +1,5 @@
 /*
- * The DeleteBot summary email: built from the template, and read back on the next visit.
+ * The Stickybeak summary email: built from the template, and read back on the next visit.
  * Shared by our service (which sends it) and the site (which reads it). No DOM.
  *
  * Nothing is hidden in the email. The next visit reads the same visible tables a person sees:
@@ -14,7 +14,7 @@
 
   var SUBJECT_SENT = 'Your data deletion requests have been sent';
   var SUBJECT_NONE = 'Your data deletion requests didn’t send';
-  var SUBJECT_UPDATE = 'Your DeleteBot update';
+  var SUBJECT_UPDATE = 'Your Stickybeak update';
   var SUBJECTS = [SUBJECT_SENT, SUBJECT_NONE, SUBJECT_UPDATE];
   var PERMISSIONS_URL = 'https://myaccount.google.com/permissions';
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -83,14 +83,14 @@
     } else {
       subject = sent.length ? SUBJECT_SENT : SUBJECT_NONE;
       if (sent.length) blocks.push({ p: 'Nice work. You just asked ' + sent.length + ' ' + plural(sent.length, 'business', 'businesses') + ' to delete your data.' });
-      else blocks.push({ p: 'None of your requests were sent. The emails didn’t go through, so no businesses have been asked yet. Try again next time you visit DeleteBot.' });
+      else blocks.push({ p: 'None of your requests were sent. The emails didn’t go through, so no businesses have been asked yet. Try again next time you visit Stickybeak.' });
       ['delete', 'strip'].forEach(function (k) {
         var rows = sent.filter(function (i) { return i.ask === k; });
         if (rows.length) blocks.push({ head: HEAD[k][0], table: rows });
       });
       if (finish.length) blocks.push({ head: HEAD.finish[finish.length === 1 ? 0 : 1], finish: finish });
       var failed = items.filter(function (i) { return i.status === 'failed'; });
-      if (failed.length) blocks.push({ head: HEAD.failed[failed.length === 1 ? 0 : 1], lines: failed.map(function (i) { return cleanName(i.name) + ': the email didn’t go through. Try again next time you visit DeleteBot.'; }) });
+      if (failed.length) blocks.push({ head: HEAD.failed[failed.length === 1 ? 0 : 1], lines: failed.map(function (i) { return cleanName(i.name) + ': the email didn’t go through. Try again next time you visit Stickybeak.'; }) });
       var unsure = items.filter(function (i) { return i.status === 'unsure'; });
       if (unsure.length) blocks.push({ head: HEAD.unsure[unsure.length === 1 ? 0 : 1], lines: unsure.map(function (i) { return cleanName(i.name) + ': we’re not sure the email went through. Check your Gmail Sent folder.'; }) });
     }
@@ -100,7 +100,7 @@
       // Nothing went: no next steps about replies.
     } else {
       next.push(data.folder ?
-        'Replies go to the DeleteBot folder in your Gmail, not your inbox. Check it this week, as some businesses may set a deadline to confirm.' :
+        'Replies go to the Stickybeak folder in your Gmail, not your inbox. Check it this week, as some businesses may set a deadline to confirm.' :
         'Replies will come to your inbox. Check it this week, as some businesses may set a deadline to confirm.');
       next.push('If someone asks for ID, don’t send it straight away. Ask if they can confirm it’s you another way.');
       next.push('Some businesses may have to keep certain records by law. We asked them to tell you what they’re keeping and why.');
@@ -108,10 +108,10 @@
     }
     if (next.length) blocks.push({ head: 'WHAT HAPPENS NEXT', bullets: next });
     blocks.push({ button: 'Check my replies', url: checkUrl(data.siteUrl) });
-    if (data.accessRemoved) blocks.push({ p: 'We’ve removed our access to your Gmail, and we don’t keep this list. Save this email, because DeleteBot uses it to find your requests next time.' });
+    if (data.accessRemoved) blocks.push({ p: 'We’ve removed our access to your Gmail, and we don’t keep this list. Save this email, because Stickybeak uses it to find your requests next time.' });
     else blocks.push({ p: 'We couldn’t remove our Gmail access. Remove it here:', link: PERMISSIONS_URL },
-      { p: 'We don’t keep this list. Save this email, because DeleteBot uses it to find your requests next time.' });
-    blocks.push({ p: 'Your data. Your call.\nDeleteBot' });
+      { p: 'We don’t keep this list. Save this email, because Stickybeak uses it to find your requests next time.' });
+    blocks.push({ p: 'Your data. Your call.\nStickybeak' });
     return { subject: subject, blocks: blocks, text: toText(blocks), count: sent.length };
   }
 

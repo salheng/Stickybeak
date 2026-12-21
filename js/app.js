@@ -17,7 +17,7 @@
   var SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
   var LABELS_SCOPE = 'https://www.googleapis.com/auth/gmail.labels';
   var SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic';
-  var FOLDER = 'DeleteBot';
+  var FOLDER = 'Stickybeak';
   var MAX_RUN = CFG.MAX_EMAILS_PER_RUN || 25;
   var CHOICES = [['strip', 'Strip it back'], ['delete', 'Delete everything'], ['skip', 'Skip']];
   var STATE_TEXT = { keep: 'they keep it', gone: 'you ask them to delete it', maybe: 'they may have to keep it by law' };
@@ -250,7 +250,7 @@
   /* ---------- Share replies? Asked after sign-in on every visit, nothing pre-selected ---------- */
 
   // The demo uses a made-up address so the question can be tried.
-  var REVIEW = DEMO ? 'replies@deletebot.example' : String(CFG.REVIEW_ADDRESS || '').toLowerCase();
+  var REVIEW = DEMO ? 'replies@stickybeak.example' : String(CFG.REVIEW_ADDRESS || '').toLowerCase();
   var SHARE = null;
   if (!REVIEW || !DB.isEmail(REVIEW)) { SHARE = false; REVIEW = ''; }
   var shareBoxes = [];
@@ -1561,8 +1561,10 @@
     S.dryRun = S.mode === 'gmail' && !DEMO && !CFG.SENDING_ENABLED;
     $('confExtras').hidden = S.mode !== 'gmail';
     // The summary and check-ins confirm the address with a Google sign-in, so they're Gmail only for now.
-    $('sumOnRow').hidden = $('checkinQ').hidden = MS();
-    if (MS()) { S.sumOn = false; S.checkin = 'no'; }
+    // Also hidden until our service exists (SERVICE_URL): we don't offer what we can't do.
+    var noService = MS() || !serviceOn();
+    $('sumOnRow').hidden = $('checkinQ').hidden = noService;
+    if (noService) { S.sumOn = false; S.checkin = 'no'; }
     if (!S.scanning) $('confErr').textContent = '';
     if (S.overCap) $('confErr').textContent = 'That\u2019s ' + S.overCap + ' emails. We send up to ' + MAX_RUN + ' in one go, so your mailbox isn\u2019t flagged for sending too many at once. Go back and choose the ' + MAX_RUN + ' that matter most. You can come back for the rest.';
     paintWho();
@@ -1590,6 +1592,19 @@
   document.querySelectorAll('input[name=checkin]').forEach(function (i) { i.addEventListener('change', function () { S.checkin = i.value; $('confErr').textContent = ''; paintWho(); }); });
 
   // Does this send need our service (summary or check-ins), for real?
+  // The summary email and check-ins need our service. The demo shows them; a build without SERVICE_URL hides them.
+  function serviceOn() { return !!DEMO || window.DBService.configured(); }
+  // "What we keep" on the page lists only what this build can actually do.
+  (function paintKeep() {
+    if (!$('keepSum')) return;
+    $('keepSum').hidden = $('keepCheck').hidden = !serviceOn();
+    $('keepShare').hidden = !REVIEW;
+    var n = [$('keepSum'), $('keepCheck'), $('keepShare')].filter(function (li) { return !li.hidden; }).length;
+    if (n === 3) return;
+    var never = 'Your emails, the companies we find and your Gmail or Outlook access never reach us.';
+    $('tipKeep').textContent = n ? never + ' There ' + (n === 1 ? 'is one exception, and it is' : 'are two exceptions, and each is') + ' your choice.' : never + ' We have no server that receives anything about you.';
+    if (!n) { $('keep').firstChild.textContent = 'We keep nothing'; $('keepSum').parentNode.hidden = true; }
+  })();
   function needsService() { return S.mode === 'gmail' && !DEMO && !S.dryRun && window.DBService.configured() && (S.sumOn || S.checkin === 'yes'); }
   // Confirm the address with Google's signed sign-in token now, before sending, so the summary can go later.
   function paintWho() {
@@ -1676,7 +1691,7 @@
   }
 
   /*
-   * Makes (or reuses) the DeleteBot label and two kinds of filter: one for mail sent to the +deletebot address
+   * Makes (or reuses) the Stickybeak label and two kinds of filter: one for mail sent to the +stickybeak address
    * (our Reply-To), and one per batch of references, for companies that answer the From address instead.
    * If the label or the first filter fails, asks before sending. A reference filter failing doesn't stop sending.
    */
@@ -2093,10 +2108,10 @@
     if (S.summaryCtx) paintSummaryBox(S.summaryCtx); else { $('summaryBox').hidden = false; clear($('summaryBox')).append(el('p', { text: 'Removing our ' + MAIL() + ' access first\u2026' })); }
     paintFinish();
     var hasFolder = S.mode === 'gmail' && S.folder && (S.folder.ok || S.folder.dry || S.folder.demo);
-    // No DeleteBot folder for Outlook, the picker or limited Gmail: replies land in the inbox.
-    $('watchHead').textContent = hasFolder ? 'Watch your DeleteBot folder' : 'Watch your inbox';
+    // No Stickybeak folder for Outlook, the picker or limited Gmail: replies land in the inbox.
+    $('watchHead').textContent = hasFolder ? 'Watch your Stickybeak folder' : 'Watch your inbox';
     $('watchText').textContent = hasFolder ?
-      'Replies skip your inbox. Check your DeleteBot folder, because some companies set a deadline to confirm. Allow about 30 days, then come back and press Check my replies.' :
+      'Replies skip your inbox. Check your Stickybeak folder, because some companies set a deadline to confirm. Allow about 30 days, then come back and press Check my replies.' :
       'Replies come straight to you. Allow about 30 days.' + (S.mode === 'gmail' && !LIMITED && !MS() ? ' Then come back and press Check my replies.' : '');
 
     var share = $('shareText');
@@ -2114,9 +2129,9 @@
     if (box.hidden) return;
     var plus = DB.plusAddress(S.user.email);
     if (f.dry) { box.append(el('p', { text: 'Sending was off, so no folder or filter was made in your Gmail.' })); return; }
-    if (f.demo) { box.append(el('p', { text: 'In the real thing, replies would go to a DeleteBot folder in your Gmail and skip your inbox.' })); return; }
-    if (!f.ok) { box.append(el('p', { text: 'We couldn\u2019t make your DeleteBot folder, so replies will come to your inbox.' })); return; }
-    box.append(el('p', null, el('strong', { text: 'Replies skip your inbox. ' }), 'Check your DeleteBot folder, because some companies set a deadline to confirm.'),
+    if (f.demo) { box.append(el('p', { text: 'In the real thing, replies would go to a Stickybeak folder in your Gmail and skip your inbox.' })); return; }
+    if (!f.ok) { box.append(el('p', { text: 'We couldn\u2019t make your Stickybeak folder, so replies will come to your inbox.' })); return; }
+    box.append(el('p', null, el('strong', { text: 'Replies skip your inbox. ' }), 'Check your Stickybeak folder, because some companies set a deadline to confirm.'),
       el('p', { text: (f.refsFiled > 0 ? 'Replies to your usual address go there too, if they keep the reference (like DB-7K2Q9) in the subject. ' : '') +
         'The filters keep working after we remove our access. To remove them: in Gmail, open Settings, then See all settings, then Filters and blocked addresses, and delete the filter for ' + plus +
         (f.refsFiled > 0 ? ' and the ones for your DB- references.' : '.') }));

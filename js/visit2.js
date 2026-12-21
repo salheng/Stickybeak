@@ -1,14 +1,14 @@
 /*
  * Stickybeak second visit: "Check my replies".
  * Signs in again with temporary access, finds the person's Stickybeak requests, finds replies sent to
- * their +deletebot address, sorts them with simple rules, drafts follow-ups, sends them in the same
+ * their +stickybeak address, sorts them with simple rules, drafts follow-ups, sends them in the same
  * thread, then removes our access and clears the page.
  *
  * Rules kept here:
  *  - The summary email is only trusted if Gmail's own Authentication-Results shows DKIM pass for our
  *    exact domain. Companies come from our own list; links and addresses in the summary are never used.
- *  - Only email sent to the +deletebot address, or with one of our request references in its subject, is
- *    searched. (Automatic replies go back to the plain address, not the +deletebot one.) A company's
+ *  - Only email sent to the +stickybeak address, or with one of our request references in its subject, is
+ *    searched. (Automatic replies go back to the plain address, not the +stickybeak one.) A company's
  *    other inbox mail is only searched when the person presses "Check my inbox for this company".
  *  - A request is only sent again to an address the person can see and change. One taken from a reply is
  *    filled in for them only when it is at the same business; never a personal mailbox.
@@ -24,7 +24,9 @@
   var READ = 'https://www.googleapis.com/auth/gmail.readonly';
   var SEND = 'https://www.googleapis.com/auth/gmail.send';
   var DAY = 864e5;
-  var SUMMARY_DOMAIN = DEMO ? 'deletebot.example' : String(CFG.SUMMARY_DOMAIN || '').toLowerCase();
+  // The updated summary needs our service; hidden in a build without it.
+  function serviceOn() { return !!DEMO || window.DBService.configured(); }
+  var SUMMARY_DOMAIN = DEMO ? 'stickybeak.example' : String(CFG.SUMMARY_DOMAIN || '').toLowerCase();
   var GROUPS = [
     ['needs', 'They need something', 'Answer with details we already have. We never send ID.'],
     ['weak', 'Sent to the wrong kind of address', 'These went to a marketing, automatic or job-site address, because it was the only one we found. If our list now has their privacy address, we send the same request there.'],
@@ -97,7 +99,7 @@
     $('checkTitle').textContent = 'Checking your replies';
     $('checkLede').textContent = 'We only look for your Stickybeak requests and their replies, then remove our access.';
     $('checkProgress').hidden = false;
-    $('checkActs').hidden = true; $('checkDone').hidden = true; $('sum2Label').hidden = false;
+    $('checkActs').hidden = true; $('checkDone').hidden = true; $('sum2Label').hidden = !serviceOn();
     clear($('checkGroups')); $('checkErr').textContent = ''; $('checkSource').textContent = '';
     A.renderShare($('checkShare'));
     A.setConn();
@@ -111,7 +113,7 @@
       S.user.email = String(p.emailAddress || '').toLowerCase();
       V.plus = DB.plusAddress(S.user.email);
       A.setConn();
-      step('Looking for your DeleteBot summary', 0.1);
+      step('Looking for your Stickybeak summary', 0.1);
       return findSummary();
     }).then(function (summary) {
       step('Looking for your requests in Sent mail', 0.3);
@@ -120,10 +122,10 @@
       if (V.stopped) return;
       if (!V.requests.length) {
         A.revoke();
-        A.problem('We couldn’t find any Stickybeak requests', 'We didn’t find a DeleteBot summary or any Stickybeak requests in your Sent mail. We’ve disconnected Gmail.', 'If you sent them from a different Gmail address, sign in with that one.', 'Back to the start');
+        A.problem('We couldn’t find any Stickybeak requests', 'We didn’t find a Stickybeak summary or any Stickybeak requests in your Sent mail. We’ve disconnected Gmail.', 'If you sent them from a different Gmail address, sign in with that one.', 'Back to the start');
         return;
       }
-      step('Looking for replies in your DeleteBot folder', 0.55);
+      step('Looking for replies in your Stickybeak folder', 0.55);
       return findReplies().then(findBounces).then(function () {
         if (V.stopped) return;
         step('Done', 1);
@@ -226,8 +228,8 @@
       r.shared = !!(r.sent && A.review() && String(r.sent.replyTo || '').toLowerCase().indexOf(A.review()) !== -1);
       return r;
     });
-    var fake = V.fakeIgnored ? ' We ignored ' + plural(V.fakeIgnored, 'email', 'emails') + ' that looked like a DeleteBot summary but wasn’t from us.' : '';
-    $('checkSource').textContent = (V.source === 'summary' ? 'We found your DeleteBot summary.' : 'We didn’t find a summary we could trust, so we used your Sent mail.') + fake;
+    var fake = V.fakeIgnored ? ' We ignored ' + plural(V.fakeIgnored, 'email', 'emails') + ' that looked like a Stickybeak summary but wasn’t from us.' : '';
+    $('checkSource').textContent = (V.source === 'summary' ? 'We found your Stickybeak summary.' : 'We didn’t find a summary we could trust, so we used your Sent mail.') + fake;
   }
 
   /*
@@ -255,12 +257,13 @@
     return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate();
   }
 
-  // Email sent to the +deletebot address, plus anything with one of our references in its subject: automatic
+  // Email sent to the +stickybeak address, plus anything with one of our references in its subject: automatic
   // replies ("I've left", "this mailbox isn't monitored") go back to the plain address and would be missed.
   function findReplies() {
     var since = V.requests.reduce(function (a, r) { return r.date < a ? r.date : a; }, '9999-12-31');
     var tail = ' after:' + after(since);
-    var queries = ['(to:' + V.plus + ' OR deliveredto:' + V.plus + ')' + tail].concat(
+    var was = DB.plusAddress(S.user.email, DB.OLD_TAG); // replies to requests sent under the old name
+    var queries = ['(to:' + V.plus + ' OR deliveredto:' + V.plus + ' OR to:' + was + ' OR deliveredto:' + was + ')' + tail].concat(
       DB.refFilterQueries(V.requests.map(function (r) { return r.ref; })).map(function (q) { return q + ' -in:sent -in:drafts' + tail; }));
     var seen = {}, ids = [];
     function gather(k) {
@@ -683,7 +686,7 @@
     return { kind: 'update', firstName: window.DBSummary.cleanName(S.user.name).split(' ')[0], items: items, finish: [], folder: true, accessRemoved: S.revoked === true || DEMO, checkins: false };
   }
   function sendUpdate() {
-    if (V.updateCtx || !$('sum2On').checked) return;
+    if (V.updateCtx || !serviceOn() || !$('sum2On').checked) return;
     V.updateCtx = { box: $('summaryBox2'), payload: updatePayload(), summary: true, checkins: false };
     A.deliverSummary(V.updateCtx);
   }

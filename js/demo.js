@@ -61,7 +61,7 @@
   var FRIENDS = ['"Sam Nguyen" <sam.nguyen@gmail.com>', '"Priya" <priya.r@outlook.com>'];
 
   // The second visit's pretend mailbox. ?demo=nosummary hides the summary, to show the Sent-mail fallback.
-  var SUMMARY_DOMAIN = 'deletebot.example';
+  var SUMMARY_DOMAIN = 'stickybeak.example';
 
   // [company id or forgotten key, ask, days ago, status in summary, reply kind]
   var REQUESTS = [
@@ -117,7 +117,7 @@
       if (q[3] === 'failed') return;
       var tid = 'thread-' + c.id, sentId = '<' + ref.toLowerCase() + '@mail.gmail.example>';
       var subject = DB.subjectFor(q[1] === 'strip' ? 'strip' : 'delete', q[1] === 'guest', ref, !!f);
-      put({ sent: true, threadId: tid, date: when, from: me, to: f && /smartrecruiters/.test(f.email) ? '"' + f.name + '" <' + f.email + '>' : c.privacyEmail, replyTo: q[0] === 'perkpile' ? plus + ', replies@deletebot.example' : plus,
+      put({ sent: true, threadId: tid, date: when, from: me, to: f && /smartrecruiters/.test(f.email) ? '"' + f.name + '" <' + f.email + '>' : c.privacyEmail, replyTo: q[0] === 'perkpile' ? plus + ', replies@stickybeak.example' : plus,
         subject: subject, messageId: sentId, body: f ? 'Hi ' + c.name + ',\n\nPlease delete the personal information you hold about me.\n\nThanks,\nAlex Nguyen' : '(your request)' });
       var kind = q[4];
       if (kind === 'none') return;
@@ -134,7 +134,7 @@
         messageId: '<reply-' + c.id + '@' + c.domains[0] + '>', inReplyTo: sentId, references: sentId, body: REPLY_TEXT[kind], auto: kind === 'auto' || kind === 'moved'
       });
     });
-    var ours = '"DeleteBot" <summary@' + SUMMARY_DOMAIN + '>';
+    var ours = '"Stickybeak" <summary@' + SUMMARY_DOMAIN + '>';
     if (!noSummary) {
       var sum = window.DBSummary.build({ kind: 'first', firstName: 'Alex', items: items, folder: true, accessRemoved: true, siteUrl: location.origin + location.pathname });
       put({ threadId: 't-sum', date: now - 20 * DAY + 60000, from: ours, to: USER.email, subject: sum.subject, messageId: '<s1@' + SUMMARY_DOMAIN + '>',

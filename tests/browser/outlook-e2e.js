@@ -200,7 +200,7 @@ const cfg = { GOOGLE_CLIENT_ID: '', MICROSOFT_CLIENT_ID: '00000000-test', SENDIN
     check(await page.$('#folderNote') === null, 'no folder promise on Outlook');
     check(graph.sent.length === n && n > 0, 'one send per company: ' + graph.sent.length + ' vs ' + n);
     check(graph.sent.every(r => /^To: me@example\.net\r$/m.test(r)), 'every email goes to the test address');
-    check(graph.sent.every(r => !/^Reply-To:/m.test(r)), 'no Reply-To (no +deletebot address on Outlook)');
+    check(graph.sent.every(r => !/^Reply-To:/m.test(r)), 'no Reply-To (no +stickybeak address on Outlook)');
     check(graph.sent.every(r => /\[DB-[A-Z0-9]{5}\]/.test(r)), 'each request has a reference');
     check((await page.evaluate(() => DBApp.state().token)) === null, 'token dropped after sending');
     await page.click('#toDone');
@@ -210,7 +210,7 @@ const cfg = { GOOGLE_CLIENT_ID: '', MICROSOFT_CLIENT_ID: '00000000-test', SENDIN
     check(await page.$eval('#revokeBox a', a => a.href.startsWith('https://account.microsoft.com/privacy/app-access')), 'links to Microsoft account permissions');
     check((await page.textContent('#doneLede')).includes('Sent Items'), 'done lede names Sent Items');
     check(!(await page.textContent('#watchText')).includes('Check my replies'), 'no Check my replies promise on Outlook');
-    check((await page.textContent('#watchHead')) === 'Watch your inbox', 'no DeleteBot folder promised on Outlook');
+    check((await page.textContent('#watchHead')) === 'Watch your inbox', 'no Stickybeak folder promised on Outlook');
     await page.screenshot({ path: SHOTS + '/o4-done.png', fullPage: true });
     const outside = requests.filter(u => !u.startsWith(BASE) && !u.startsWith('https://graph.microsoft.com/') && !u.startsWith('https://login.microsoftonline.com/') && !u.startsWith('https://haveibeenpwned.com/') && u !== 'about:blank' && !u.startsWith('data:'));
     check(outside.length === 0, 'only our files, Microsoft and the breach list: ' + outside.slice(0, 5).join(' '));

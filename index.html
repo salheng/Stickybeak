@@ -8,18 +8,18 @@
 <title>Stickybeak</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/styles.css?v=37a1464e">
-<script src="js/config.js?v=01bc26a7" defer></script>
-<script src="js/lib.js?v=04ad7a91" defer></script>
-<script src="js/finder.js?v=32fa4c2e" defer></script>
-<script src="js/summary.js?v=07522785" defer></script>
-<script src="js/fakebox.js?v=d9a58497" defer></script>
-<script src="js/gmail.js?v=fc9f9c7e" defer></script>
-<script src="js/outlook.js?v=28533373" defer></script>
-<script src="js/mslogin.js?v=c00f76c5" defer></script>
-<script src="js/demo.js?v=d6ae73b3" defer></script>
+<script src="js/config.js?v=c8d1ca80" defer></script>
+<script src="js/lib.js?v=319eee10" defer></script>
+<script src="js/finder.js?v=a3d98ac6" defer></script>
+<script src="js/summary.js?v=0cfcdd72" defer></script>
+<script src="js/fakebox.js?v=a129bc12" defer></script>
+<script src="js/gmail.js?v=72fc9241" defer></script>
+<script src="js/outlook.js?v=f5fa8ba1" defer></script>
+<script src="js/mslogin.js?v=d14a47be" defer></script>
+<script src="js/demo.js?v=521b94d3" defer></script>
 <script src="js/service.js?v=2597e766" defer></script>
-<script src="js/app.js?v=963c845d" defer></script>
-<script src="js/visit2.js?v=8a97e5d8" defer></script>
+<script src="js/app.js?v=abd6b8d7" defer></script>
+<script src="js/visit2.js?v=2374a678" defer></script>
 </head>
 <body data-screen="start">
 <p class="demo" id="demoBar" hidden>Demo with made-up people and companies. Gmail isn't connected and nothing gets sent. <a href="./" class="link">Leave the demo</a></p>
@@ -171,7 +171,7 @@
         <div class="summarybox" id="summaryBox" hidden></div>
         <div class="finishbox" id="finishBox" hidden></div>
         <div class="next">
-          <div><h3 id="watchHead">Watch your DeleteBot folder</h3><button class="info" type="button" aria-label="More about: watching for replies" aria-expanded="false" aria-controls="watchText">i</button><p class="tip" id="watchText" role="note" hidden>Replies come straight to you. Allow about 30 days. When you're ready, come back and press Check my replies.</p></div>
+          <div><h3 id="watchHead">Watch your Stickybeak folder</h3><button class="info" type="button" aria-label="More about: watching for replies" aria-expanded="false" aria-controls="watchText">i</button><p class="tip" id="watchText" role="note" hidden>Replies come straight to you. Allow about 30 days. When you're ready, come back and press Check my replies.</p></div>
           <div><h3>Don't send extra ID</h3><button class="info" type="button" aria-label="More about: extra ID" aria-expanded="false" aria-controls="tipId">i</button><p class="tip" id="tipId" role="note" hidden>If a company wants proof it's you, offer the least you can, like replying from the same email address.</p></div>
           <div><h3>If they say no, push back</h3><button class="info" type="button" aria-label="More about: if they say no" aria-expanded="false" aria-controls="tipNo">i</button><p class="tip" id="tipNo" role="note" hidden>Ask what they're keeping and why. You can complain to the privacy regulator, the <a href="https://www.oaic.gov.au/privacy/privacy-complaints" rel="noreferrer" target="_blank">OAIC</a>, if they ignore you.</p></div>
         </div>
@@ -242,9 +242,9 @@
       <h2 id="keep">We keep nothing, unless you say yes<button class="info" type="button" aria-label="More about: what we keep" aria-expanded="false" aria-controls="tipKeep">i</button></h2>
       <p class="tip" id="tipKeep" role="note" hidden>Your emails, the companies we find and your Gmail or Outlook access never reach us. There are three exceptions, and each is your choice.</p>
       <ul class="keeplist">
-        <li><span>Your summary email</span><button class="info" type="button" aria-label="More about: your summary email" aria-expanded="false" aria-controls="tipK1">i</button><span class="tip" id="tipK1" role="note" hidden>To email you a list of who you asked, the company list passes through our system to be sent. We don't keep it or log it.</span></li>
-        <li><span>Check-in reminders</span><button class="info" type="button" aria-label="More about: check-in reminders" aria-expanded="false" aria-controls="tipK2">i</button><span class="tip" id="tipK2" role="note" hidden>If you say yes, we keep your email address, the date, which reminders have gone out and a random unsubscribe code. All of it is deleted after the 30-day reminder, or straight away if you unsubscribe.</span></li>
-        <li><span>Shared replies</span><button class="info" type="button" aria-label="More about: shared replies" aria-expanded="false" aria-controls="tipK3">i</button><span class="tip" id="tipK3" role="note" hidden>If you say yes, companies' replies also come to our team. We read them by hand to improve the requests, note only the lesson, and permanently delete them within 7 days.</span></li>
+        <li id="keepSum"><span>Your summary email</span><button class="info" type="button" aria-label="More about: your summary email" aria-expanded="false" aria-controls="tipK1">i</button><span class="tip" id="tipK1" role="note" hidden>To email you a list of who you asked, the company list passes through our system to be sent. We don't keep it or log it.</span></li>
+        <li id="keepCheck"><span>Check-in reminders</span><button class="info" type="button" aria-label="More about: check-in reminders" aria-expanded="false" aria-controls="tipK2">i</button><span class="tip" id="tipK2" role="note" hidden>If you say yes, we keep your email address, the date, which reminders have gone out and a random unsubscribe code. All of it is deleted after the 30-day reminder, or straight away if you unsubscribe.</span></li>
+        <li id="keepShare"><span>Shared replies</span><button class="info" type="button" aria-label="More about: shared replies" aria-expanded="false" aria-controls="tipK3">i</button><span class="tip" id="tipK3" role="note" hidden>If you say yes, companies' replies also come to our team. We read them by hand to improve the requests, note only the lesson, and permanently delete them within 7 days.</span></li>
       </ul>
     </div>
     <div>
@@ -304,7 +304,7 @@
   <div class="acts"><button class="btn alt" id="confBack">Go back</button><button class="btn" id="confSend"></button></div>
 </div></dialog>
 <dialog id="folderAsk" aria-labelledby="folderAskTitle"><div class="dlg">
-  <h2 id="folderAskTitle">We couldn't set up your DeleteBot folder</h2>
+  <h2 id="folderAskTitle">We couldn't set up your Stickybeak folder</h2>
   <p class="to" id="folderAskText"></p>
   <div class="acts"><button class="btn alt" id="folderStop">Don't send yet</button><button class="btn" id="folderGo">Send, with replies going to my inbox</button></div>
 </div></dialog>

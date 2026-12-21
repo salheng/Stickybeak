@@ -291,16 +291,16 @@ test('a long Retry-After is capped at two minutes; a stopped scan stops waiting 
 
 test('Microsoft sign-in: the return page is found with or without .html, and the answer is read from the # part', () => {
   const M = require('../js/mslogin.js');
-  const redirect = 'https://deletebot.example/ms-done.html';
-  assert.ok(M.isReturn('https://deletebot.example/ms-done.html#code=1&state=s', redirect));
-  assert.ok(M.isReturn('https://deletebot.example/ms-done#code=1&state=s', redirect), 'Cloudflare drops .html');
+  const redirect = 'https://stickybeak.example/ms-done.html';
+  assert.ok(M.isReturn('https://stickybeak.example/ms-done.html#code=1&state=s', redirect));
+  assert.ok(M.isReturn('https://stickybeak.example/ms-done#code=1&state=s', redirect), 'Cloudflare drops .html');
   assert.ok(!M.isReturn('https://evil.example/ms-done.html#code=1', redirect), 'other sites never count');
-  assert.ok(!M.isReturn('https://deletebot.example/ms-done.html.evil#x', redirect));
-  assert.ok(!M.isReturn('https://deletebot.example/other.html', redirect));
+  assert.ok(!M.isReturn('https://stickybeak.example/ms-done.html.evil#x', redirect));
+  assert.ok(!M.isReturn('https://stickybeak.example/other.html', redirect));
   assert.ok(!M.isReturn('not a url', redirect));
-  const a = M.answerFrom('https://deletebot.example/ms-done#code=C1&state=S1');
+  const a = M.answerFrom('https://stickybeak.example/ms-done#code=C1&state=S1');
   assert.equal(a.get('code'), 'C1'); assert.equal(a.get('state'), 'S1');
-  const e = M.answerFrom('https://deletebot.example/ms-done.html?error=access_denied&state=S2');
+  const e = M.answerFrom('https://stickybeak.example/ms-done.html?error=access_denied&state=S2');
   assert.equal(e.get('error'), 'access_denied');
   assert.equal(M.explain('access_denied', 'AADSTS65004: User declined to consent'), 'denied', 'declining is not an admin block');
   assert.equal(M.explain('access_denied', 'AADSTS90094: Admin approval required'), 'admin');

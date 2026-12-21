@@ -1,5 +1,5 @@
 /*
- * DeleteBot service. Only three jobs: the summary email, check-in emails, unsubscribe.
+ * Stickybeak service. Only three jobs: the summary email, check-in emails, unsubscribe.
  * Never receives the Gmail access token or email content. Never logs the company list.
  * Keeps only check-in records (email, date sent, which check-ins went, random code) and a
  * daily send counter keyed by an HMAC of the address, deleted the next day.
@@ -70,7 +70,7 @@ export function createService(d) {
 
     if (wantSummary) {
       const m = summaryEmail(items, d.companies, cfg.siteUrl);
-      await d.send({ from: cfg.from, to: email, raw: buildMime({ from: 'DeleteBot <' + cfg.from + '>', to: email, subject: m.subject, text: m.text, html: m.html }) });
+      await d.send({ from: cfg.from, to: email, raw: buildMime({ from: 'Stickybeak <' + cfg.from + '>', to: email, subject: m.subject, text: m.text, html: m.html }) });
     }
     if (wantCheckins) {
       const sentOn = items.map(i => i.date).sort()[0];
@@ -86,7 +86,7 @@ export function createService(d) {
       return page(200, 'You’re unsubscribed', '<p>We’ve deleted your email address from our check-in list. You won’t hear from us again.</p>');
     }
     // GET only shows a button, so link scanners can't unsubscribe people by visiting it.
-    return page(200, 'Stop DeleteBot check-ins?', '<form method="post"><button style="font-size:16px;padding:10px 16px">Stop the emails and delete my address</button></form>');
+    return page(200, 'Stop Stickybeak check-ins?', '<form method="post"><button style="font-size:16px;padding:10px 16px">Stop the emails and delete my address</button></form>');
   }
 
   async function fetchHandler(req) {
@@ -111,7 +111,7 @@ export function createService(d) {
       if (which) {
         const m = checkinEmail(which, cfg.siteUrl, unsub);
         try {
-          await d.send({ from: cfg.from, to: r.email, raw: buildMime({ from: 'DeleteBot <' + cfg.from + '>', to: r.email, subject: m.subject, text: m.text, html: m.html,
+          await d.send({ from: cfg.from, to: r.email, raw: buildMime({ from: 'Stickybeak <' + cfg.from + '>', to: r.email, subject: m.subject, text: m.text, html: m.html,
             headers: { 'List-Unsubscribe': '<' + unsub + '>', 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } }) });
           if (which === 7) { await d.store.markSent7(r.code); out.day7++; }
           else { await d.store.deleteByCode(r.code); out.day30++; out.deleted++; continue; }

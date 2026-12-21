@@ -1,8 +1,8 @@
 /*
  * DEMO AND TESTS ONLY. A pretend Gmail mailbox that answers the same API calls as Gmail,
- * so the demo and the tests run DeleteBot's real Gmail code. Every message here is made up.
+ * so the demo and the tests run Stickybeak's real Gmail code. Every message here is made up.
  *
- * Understands the searches DeleteBot makes: in:sent, has:attachment, filename:(..), subject:(..),
+ * Understands the searches Stickybeak makes: in:sent, has:attachment, filename:(..), subject:(..),
  * subject:"..", from:/to:/deliveredto: terms joined by OR, after:YYYY/M/D, and -in:chats/-in:drafts.
  */
 (function (root, factory) {

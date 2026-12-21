@@ -505,7 +505,7 @@ test('found by testing a varied made-up mailbox: hosted help desks are their own
 
 test('where a "wrong inbox" reply points: same business only, never a personal or no-reply address', () => {
   const ctx = { from: 'kim.lee@agency.example', sentTo: 'kim.lee@agency.example', user: 'alex@gmail.com', domains: ['agency.example'] };
-  assert.deepEqual(F.redirectFor(['alex+deletebot@gmail.com', 'kim.lee@agency.example', 'noreply@agency.example', 'reception@agency.example', 'privacy@agency.example'], ctx), { email: 'privacy@agency.example', same: true });
+  assert.deepEqual(F.redirectFor(['alex+stickybeak@gmail.com', 'kim.lee@agency.example', 'noreply@agency.example', 'reception@agency.example', 'privacy@agency.example'], ctx), { email: 'privacy@agency.example', same: true });
   assert.deepEqual(F.redirectFor(['kim.lee.personal@gmail.com', 'jo@bigpond.com'], ctx), null, 'personal mailboxes are never suggested');
   assert.deepEqual(F.redirectFor(['privacy@other-company.example'], ctx), { email: 'privacy@other-company.example', same: false }, 'another business is shown, not filled in');
   assert.deepEqual(F.redirectFor(['help@agency.zendesk.com', 'admin@agency.example'], ctx), { email: 'admin@agency.example', same: true });
