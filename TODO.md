@@ -138,6 +138,10 @@ The first real run sent 180 emails; about 48 went to addresses nobody reads (no-
 - [x] GOOGLE-VERIFICATION.md: scope justifications, consent screen fields, video script
 - [x] Google verification submitted 21 Dec (domain verified, consent screen, video, app published to production)
 - [ ] Google verification: answer the reviewer's emails; decide on the CASA security assessment if they require it
+- Waiting on Google since 21 Dec. Don't change the consent screen or publishing status while the review runs. Texts used are in GOOGLE-VERIFICATION.md section 9
+- [ ] Send the legal brief (LAUNCH-DRAFTS.md section 3); don't announce the site until it's answered
+- [ ] Add a timestamped description to the verification video (it has none)
+- Next to build, in order: remember past runs; check for old bounces before sending; hand-check the company pages that block automated reading
 - [ ] Privacy policy: contact address, Cloudflare log retention, remove the "Draft" banner after the legal read
 - [x] Gmail folder, reply address (+stickybeak) and summary renamed to Stickybeak; old +deletebot replies and old summaries still read
 - [x] LAUNCH-DRAFTS.md: contact address steps and text, host wording, brief and sample emails for the legal read
