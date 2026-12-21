@@ -175,13 +175,35 @@
   }
 
   // "email.hays.com", "news.torrens.edu.au": hosts set up to send mail, not to receive it.
-  var MAILHOST = /^(e|em|email|e-mail|emails|mail|mailer|m|news|newsletter|campaigns?|announce|message|messages|reply|return|notify|mkt|marketing|comms|go|click|t|mailsd|nextstep)\d*$/;
+  var MAILHOST = /^(e|em|email|e-mail|emails|mail|mailer|m|news|newsletter|campaigns?|announce|message|messages|reply|return|notify|mkt|marketing|comms|go|click|t|mailsd|nextstep|research|sr|info|edm|enews|updates|offers|promo|engage)\d*$/;
   function isMailHost(host) {
     host = String(host || '').toLowerCase();
     var base = DB.baseDomain(host);
     if (host === base) return false;
     return host.slice(0, -base.length - 1).split('.').some(function (l) { return MAILHOST.test(l); });
   }
+
+  /*
+   * What's wrong with an address as a place to send a privacy request. '' means nothing: a person may read it.
+   *   personal   a free mail or internet-provider mailbox (Gmail, Outlook, Bigpond)
+   *   platform   a job, booking, survey or mailing site that sends for other businesses
+   *   machine    no-reply, reply-tracking, bounce, autoreply, campaigns, surveys, timesheets, random IDs, plus-tagged
+   *   marketing  a host set up to send mail (e., em., email., mail., news., research., sr., m.)
+   * The first run sent 179 requests; 57 went to addresses like these and none of them led to a deletion.
+   */
+  var MACHINE_LOCAL = /^(reply[-_.]|replies?$|bounces?|auto-?repl|campaigns?|surveys?|timesheets?|mailer|notifications?$|alerts?$|newsletters?$|unsubscribe)/i;
+  function addressIssue(email) {
+    email = String(email || '').toLowerCase();
+    var at = email.lastIndexOf('@'), local = email.slice(0, at), host = email.slice(at + 1);
+    if (at < 1 || !host) return 'machine';
+    if (isShared(host)) return 'personal';
+    if (platformOf(host)) return 'platform';
+    if (isNoReply(email) || isMachine(email) || MACHINE_LOCAL.test(local)) return 'machine';
+    if (isMailHost(host)) return 'marketing';
+    return '';
+  }
+  function isPlatform(domain) { return !!platformOf(domain); }
+  var ISSUE_WORDS = { marketing: 'a marketing address', machine: 'an automatic address', platform: 'a job or booking site address', personal: 'a personal mailbox' };
 
   var DOC_RULES = [
     ['ID copies', /licen[cs]e|passport|\bid\b|identification|medicare|birth.?cert|proof.?of.?(id|identity)|photo.?id|selfie/i],
@@ -518,32 +540,122 @@
 
   /* ---------- Who to write to ---------- */
 
-  // An address the person actually dealt with. Shared role addresses before staff. Never no-reply. Never guessed.
-  function pickAddress(s) {
-    var list = Object.keys(s.addresses).filter(function (a) { return DB.isEmail(a) && !isNoReply(a); });
-    if (!list.length) return '';
+  // How good an address is, among ones with no issue: privacy@ first, then shared role addresses (info@, careers@),
+  // then the business's main web address over a subdomain, then ones the person wrote to.
+  function addressScore(s, a) {
+    var x = (s.addresses || {})[a] || { received: 0, sentTo: 0, replyTo: 0 }, host = a.split('@')[1] || '';
+    return (isPrivacyAddress(a) ? 4000 : 0) + (isRole(a) ? 2000 : 0) + (host === orgDomain(host) ? 1000 : 0) +
+      (x.sentTo ? 100 + Math.min(x.sentTo, 20) : 0) + (x.replyTo ? 20 : 0) + Math.min(x.received || 0, 20);
+  }
+  function goodAddresses(s) {
+    return Object.keys((s && s.addresses) || {}).filter(function (a) { return DB.isEmail(a) && !addressIssue(a); })
+      .sort(function (a, b) { return addressScore(s, b) - addressScore(s, a) || (a < b ? -1 : 1); });
+  }
+  // An address the person actually dealt with, with nothing wrong with it. Never guessed.
+  function pickAddress(s) { return goodAddresses(s)[0] || ''; }
+
+  // Other good addresses at the same business, to copy in (Cc). Same main web address as the one we write to. At most 4.
+  function ccAddresses(s, main) {
+    main = String(main || '').toLowerCase();
+    if (!main || !DB.isEmail(main)) return [];
+    var home = DB.baseDomain(main.split('@')[1]);
+    return goodAddresses(s).filter(function (a) { return a !== main && DB.baseDomain(a.split('@')[1]) === home; }).slice(0, 4);
+  }
+
+  /*
+   * When no good address exists: the best marketing, automatic or job-site address, so the request still goes
+   * somewhere while we look for a better one. Never a personal mailbox, and never mailer-daemon, postmaster or a bounce address.
+   * Returns { email, issue } or null.
+   */
+  var NEVER_LOCAL = /mailer.?daemon|postmaster|bounce|spamproc|unsubscribe|^abuse$/i;
+  function fallbackAddress(s) {
+    var order = { marketing: 3, machine: 2, platform: 1 };
+    var list = Object.keys((s && s.addresses) || {}).filter(function (a) {
+      var issue = addressIssue(a);
+      return DB.isEmail(a) && order[issue] && !NEVER_LOCAL.test(a.split('@')[0]) && PLACEHOLDER.indexOf(a.split('@')[1]) === -1;
+    });
+    if (!list.length) return null;
     function score(a) {
-      var x = s.addresses[a];
-      return (x.sentTo ? 100 + Math.min(x.sentTo, 20) : 0) + (isRole(a) ? 50 : 0) + (x.replyTo ? 20 : 0) + Math.min(x.received, 20);
+      var x = s.addresses[a], local = a.split('@')[0];
+      return order[addressIssue(a)] * 1000 + (x.sentTo ? 300 : 0) + (x.replyTo ? 200 : 0) + (isNoReply(a) ? -400 : 0) + (isMachine(a) ? -100 : 0) +
+        (isRole(local + '@x.x') ? 50 : 0) + Math.min(x.received || 0, 20);
     }
-    // Prefer a role address; among role and staff, prefer ones they wrote to.
-    var roles = list.filter(isRole);
-    var pool = roles.length ? roles : list;
-    return pool.sort(function (a, b) { return score(b) - score(a); })[0];
+    var best = list.sort(function (a, b) { return score(b) - score(a) || (a < b ? -1 : 1); })[0];
+    return { email: best, issue: addressIssue(best) };
+  }
+
+  /*
+   * A business on our checked list, found by name: "Coles Careers" sent through a job site is Coles.
+   * Whole words only, the longest name wins. Names that are everyday words (Up, Target, Seek) only match
+   * at the very start, so "Target your next role" isn't Target.
+   */
+  var EVERYDAY = /^(up|zip|stan|seek|catch|domain|target|boost|binge|origin|apple|amazon|linkt|snug|menulog|rebel|uber|canva|zoom|steam|booking|bumble|hinge|discord|strava|optus|kayo|humm|youi|nib|ing|me|anz|nab|bcf|hcf|tpg|agl|zara|asos|etsy|didi|ola|nike|ikea|temu|shein|wish|x)$/i;
+  function companyByName(name, companies) {
+    var n = ' ' + String(name || '').toLowerCase().replace(/[^a-z0-9&+']+/g, ' ').trim() + ' ';
+    if (n.length < 5) return null;
+    var best = null, bestLen = 0;
+    (companies || []).forEach(function (c) {
+      var cn = String(c.name || '').toLowerCase().replace(/[^a-z0-9&+']+/g, ' ').trim();
+      if (cn.length < 2 || cn.length <= bestLen) return;
+      var at = n.indexOf(' ' + cn + ' ');
+      if (at === -1 || (EVERYDAY.test(cn) && at !== 0)) return;
+      if (cn.length < 3 && at !== 0) return;
+      best = c; bestLen = cn.length;
+    });
+    return best;
+  }
+
+  /*
+   * Reads a reply that came back within minutes of sending: a bounce, "I've left", "nobody reads this mailbox".
+   *   reply: { from, subject, text, headers }   sent: { to }   mine: the person's own address
+   * Returns { kind, address, others }.
+   *   kind: bounce | left | unread | other
+   *   address: the best address the reply gives, others: up to 4 more. Only addresses at the same main web address
+   *   as the one we wrote to (or as whoever replied), with nothing wrong with them, and never the person's own.
+   *   privacy@ first, then shared role addresses, then a named person.
+   */
+  var BOUNCE_FROM = /^(mailer-daemon|postmaster)@/i;
+  var BOUNCE_SUBJECT = /delivery status notification|undeliverable|undelivered|delivery (has )?fail|failure notice|returned mail|could ?n[o']t be delivered|delivery incomplete|message not delivered|address not found/i;
+  function readInstantReply(reply, sent, mine) {
+    reply = reply || {};
+    var lower = function (x) { return String(x || '').toLowerCase(); };
+    var from = DB.parseFrom(reply.from) || { email: '', domain: '' };
+    var to = lower((DB.parseFrom(sent && sent.to) || {}).email || (sent && sent.to));
+    var bounce = BOUNCE_FROM.test(from.email) || BOUNCE_SUBJECT.test(String(reply.subject || ''));
+    var c = DB.classifyReply({ subject: reply.subject, text: reply.text, headers: reply.headers });
+    var kind = bounce ? 'bounce' : c.status === 'moved' ? (c.kind === 'left' ? 'left' : 'unread') : 'other';
+    var home = {};
+    if (to && DB.isEmail(to) && !isShared(to.split('@')[1])) home[DB.baseDomain(to.split('@')[1])] = true;
+    if (!bounce && from.domain && !isShared(from.domain) && !platformOf(from.domain)) home[DB.baseDomain(from.domain)] = true;
+    var me = lower(mine).split('@'), myLocal = (me[0] || '').split('+')[0], myHost = me[1] || '';
+    var seen = {};
+    var list = (lower(reply.text).match(/[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9][a-z0-9.-]{0,251}\.[a-z]{2,}/g) || []).map(function (a) { return a.replace(/\.+$/, ''); }).filter(function (a) {
+      if (seen[a] || !DB.isEmail(a)) return false;
+      seen[a] = true;
+      var parts = a.split('@');
+      if (parts[1] === myHost && parts[0].split('+')[0] === myLocal) return false;
+      if (a === to || a === from.email) return false;
+      return home[DB.baseDomain(parts[1])] && !addressIssue(a);
+    });
+    function score(a) { return (isPrivacyAddress(a) ? 400 : 0) + (isRole(a) ? 200 : 0) + (a.split('@')[1] === orgDomain(a.split('@')[1]) ? 50 : 0); }
+    list.sort(function (a, b) { return score(b) - score(a) || (a < b ? -1 : 1); });
+    return { kind: kind, address: list[0] || '', others: list.slice(1, 5) };
   }
 
   /*
    * Can we write to this business, and where? Runs before anything is offered for sending.
    *   ready   : an address a person reads. Offered as usual.
    *   check   : might work. Shown with the reason and never selected for the person.
-   *   blocked : can't work (no-reply, tracking address, another company's software). Never sent.
+   *   weak    : only a marketing, automatic or job-site address exists. Sent there for now (weak = the issue),
+   *             and looked up again in Check my replies, where a better address means a re-send.
+   *   blocked : nowhere to send it (a personal mailbox, or no address at all). Never sent.
    * grade: P = privacy contact confirmed on their own page (data/contacts.json), A = the person wrote to it,
    *        B = it sent ordinary (not bulk) mail, C = it only ever sent bulk mail.
    * dir: { baseDomain: { name, privacyEmail, requestFormUrl } } from data/contacts.json. Optional.
    */
   var STALE = 2 * YEAR;
   var PERSONAL_REASON = 'A personal mailbox, not a business address. We don\u2019t send requests to these. If you\u2019re sure it\u2019s the right place, type the address in yourself.';
-  function contactFor(s, now, dir) {
+  function contactFor(s, now, dir, companies) {
     now = now || Date.now();
     function out(status, email, grade, reason, more) {
       var o = { status: status, email: email || '', grade: grade || '', reason: reason };
@@ -562,14 +674,20 @@
     // wrote to. The only way to send to one is to type it in on purpose.
     if (s.shared || isShared(s.domain)) return out('blocked', '', '', PERSONAL_REASON, { personal: true });
     var plat = platformOf(s.domain) || (all.length && all.every(function (a) { return platformOf(a.split('@')[1]); }) ? platformOf(all[0].split('@')[1]) : null);
-    if (plat) {
-      return out('blocked', '', '', 'This came from ' + (plat.name ? plat.name + ', ' : '') + plat.words + ' that another business used to email you. ' +
-        'The business itself holds your details, so write to them instead.', { platform: plat.name || plat.words });
-    }
-    var live = all.filter(function (a) { return !isNoReply(a) && !isMachine(a) && !platformOf(a.split('@')[1]) && !isShared(a.split('@')[1]); });
-    if (!live.length) {
-      return out('blocked', '', '', form ? 'They take privacy requests through a web form, not by email.' :
-        all.length ? 'They only wrote from automatic addresses that nobody reads.' : 'No address found.', form ? { form: form } : null);
+    var live = all.filter(function (a) { return !addressIssue(a); });
+    if (!live.length || plat) {
+      // A job-site sender is some business's mail: if its name is a business on our list, use that business's own address.
+      var listed = plat ? Object.keys(s.names || {}).map(function (n) { return companyByName(n, companies); }).filter(Boolean)[0] || null : null;
+      if (listed && listed.privacyEmail && DB.isEmail(listed.privacyEmail)) {
+        return out('ready', listed.privacyEmail, 'P', 'Their privacy address, from their own privacy page.', { known: listed.name, listedId: listed.id });
+      }
+      if (form && !live.length) return out('blocked', '', '', 'They take privacy requests through a web form, not by email.', { form: form });
+      var fb = fallbackAddress(s);
+      if (!fb) return out('blocked', '', '', all.length ? 'They only wrote from addresses we never send to.' : 'No address found.');
+      var fx = s.addresses[fb.email];
+      return out('weak', fb.email, fx.sentTo > 0 ? 'A' : 'C', 'We only found ' + ISSUE_WORDS[fb.issue] + ' for them. We\u2019ll send it to ' + fb.email +
+        ' for now and look for a better address when you press Check my replies.',
+        { weak: fb.issue, platform: plat ? (plat.name || plat.words) : '', seen: fx.last || s.last || 0 });
     }
     function gradeOf(a) {
       var x = s.addresses[a];
@@ -578,17 +696,16 @@
     }
     function score(a) {
       var x = s.addresses[a];
-      return (isPrivacyAddress(a) ? 400 : 0) + 'CBA'.indexOf(gradeOf(a)) * 100 + (isRole(a) ? 60 : 0) + (isMailHost(a.split('@')[1]) ? -80 : 0) +
+      return (isPrivacyAddress(a) ? 400 : 0) + 'CBA'.indexOf(gradeOf(a)) * 100 + (isRole(a) ? 60 : 0) + (a.split('@')[1] === orgDomain(a.split('@')[1]) ? 30 : 0) +
         Math.min(x.sentTo, 20) + Math.min(x.received, 10) / 10;
     }
     var best = live.slice().sort(function (a, b) { return score(b) - score(a) || (a < b ? -1 : 1); })[0];
     var g = gradeOf(best), x = s.addresses[best], seen = x.last || s.last || 0;
-    var more = { seen: seen };
+    var more = { seen: seen, cc: ccAddresses(s, best) };
     if (form) more.form = form;
     if (/\.gov(\.au)?$/.test(s.domain)) return out('check', best, g, 'A government agency. They handle privacy requests through their own process.', more);
     if (isPrivacyAddress(best)) return out('ready', best, g, 'Their privacy address, as it appeared in your emails.', more);
     if (g === 'C') return out('check', best, g, 'This address only ever sent you bulk mail, so a reply to it may not be read.', more);
-    if (isMailHost(best.split('@')[1]) && g !== 'A') return out('check', best, g, 'This address is set up for sending mail, so a reply to it may not be read.', more);
     if (isRole(best)) return out('ready', best, g, g === 'A' ? 'A shared mailbox you have written to.' : 'A shared mailbox at this business.', more);
     if (g === 'A' && seen && now - seen < STALE) return out('ready', best, g, 'An address you have written to.', more);
     return out('check', best, g, 'Not a general or privacy mailbox' + (seen ? ', last seen in ' + year(seen) : '') + '. The person may have left, or it may not reach the right team.', more);
@@ -774,7 +891,7 @@
     SHARED: SHARED, isShared: isShared, parseList: parseList, senderKey: senderKey, partyKeys: partyKeys, queryFor: queryFor, hostsOf: hostsOf, isBulk: isBulk,
     isNoReply: isNoReply, isRole: isRole, docsIn: docsIn, addRecord: addRecord, displayName: displayName, nameFromDomain: nameFromDomain,
     TYPES: TYPES, TYPE_BY_ID: TYPE_BY_ID, typeOf: typeOf, statusOf: statusOf, personLike: personLike, judge: judge,
-    evidence: evidence, findLine: findLine, pickAddress: pickAddress, contactFor: contactFor, redirectFor: redirectFor, orgDomain: orgDomain, duplicates: duplicates, isMachine: isMachine, platformOf: platformOf, isMailHost: isMailHost, isPrivacyAddress: isPrivacyAddress, draftForgotten: draftForgotten, period: period,
+    evidence: evidence, findLine: findLine, pickAddress: pickAddress, contactFor: contactFor, addressIssue: addressIssue, isPlatform: isPlatform, ccAddresses: ccAddresses, fallbackAddress: fallbackAddress, companyByName: companyByName, readInstantReply: readInstantReply, ISSUE_WORDS: ISSUE_WORDS, redirectFor: redirectFor, orgDomain: orgDomain, duplicates: duplicates, isMachine: isMachine, platformOf: platformOf, isMailHost: isMailHost, isPrivacyAddress: isPrivacyAddress, draftForgotten: draftForgotten, period: period,
     breachIndex: breachIndex, breachFor: breachFor, tile: tile, SIGNALS: SIGNALS, STATE_REASON: STATE_REASON
   };
 });

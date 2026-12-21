@@ -6,3 +6,5 @@ service/.dev.vars
 .wrangler/
 node_modules/
 .DS_Store
+# One person's own contacts from a real run (business names and staff addresses). The repo is public.
+research/needs-right-address.json

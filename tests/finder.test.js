@@ -341,33 +341,105 @@ function senderOf(mails) {
 }
 const contact = (mails, dir) => F.contactFor(senderOf(mails), NOW2, dir);
 
-test('addresses nobody reads are never offered: no-reply anywhere in the name, bounce handlers, placeholders', () => {
-  for (const a of ['au_htl_noreply@trip.example', 'noreplysf@dfp.example', 'do-not-reply@shop.example', 'spamproc-p03@us.fbl.mailer.example', 'careers@invalidemail.com', 'bounce-77@shop.example']) {
+test('addresses nobody reads: bounce handlers and placeholders are never sent to; a no-reply is only ever a weak last resort', () => {
+  for (const a of ['spamproc-p03@us.fbl.mailer.example', 'careers@invalidemail.com', 'bounce-77@shop.example', 'mailer-daemon@shop.example', 'postmaster@shop.example']) {
     assert.equal(F.isNoReply(a), true, a);
     const c = contact([{ from: a }]);
     assert.equal(c.status, 'blocked', a); assert.equal(c.email, '', a);
   }
+  for (const a of ['au_htl_noreply@trip.example', 'noreplysf@dfp.example', 'do-not-reply@shop.example']) {
+    assert.equal(F.isNoReply(a), true, a);
+    const c = contact([{ from: a }]);
+    assert.deepEqual([c.status, c.email, c.weak], ['weak', a, 'machine'], a);
+    assert.match(c.reason, /^We only found an automatic address for them\. We’ll send it to .* for now and look for a better address when you press Check my replies\.$/);
+  }
   assert.equal(F.isNoReply('reply@shop.example'), false);
+  const c = contact([{ from: 'Shop <no-reply@shop.example>' }, { from: 'Shop <help@shop.example>' }]);
+  assert.deepEqual([c.status, c.email], ['ready', 'help@shop.example'], 'a good address always wins over a weak one');
 });
 
-test('tracking and relay addresses made for one email are blocked', () => {
+test('tracking and relay addresses made for one email are weak, never ready', () => {
   for (const a of ['reply-fec51770706d037f-272_html-49146308-536006679-1@nextstep.uni.example', '82d5aeae-ef03-45cd-857f-7665096c9751@recruitment.shop.example',
     'c20260303081633bcjdjjiakonnrwlz@mail.jobs.example', 'ticketbooth+l23w24@events.example', 'recruitment-627@mail.hiring.example', 'brand-careers-yjs0iapaav8@return.talent.example',
     '520f3ee.a85766.79490106oc.1@research.example']) {
     assert.equal(F.isMachine(a), true, a);
-    assert.equal(contact([{ from: a }]).status, 'blocked', a);
+    assert.equal(contact([{ from: a }]).status, 'weak', a);
+    assert.notEqual(F.addressIssue(a), '', a);
   }
   for (const a of ['kamal.qazi2@toll.example', 'info@1300tempfence.example', 'sales2024@shop.example', 'talentattractionandacquisition@big.example', 'd.pham@octec.example']) assert.equal(F.isMachine(a), false, a);
 });
 
-test('another company\'s software is not the business: blocked, and the reason names it', () => {
-  const c = contact([{ from: 'Wesfarmers <wesfarmerscorporate-connect@livehire.com>' }]);
-  assert.equal(c.status, 'blocked');
-  assert.match(c.reason, /LiveHire, recruiting software that another business used/);
-  assert.equal(contact([{ from: 'x@workflow.mail.ap1.cloud.oracle.com' }]).status, 'blocked', 'host ending, not the whole of oracle.com');
+test('another company\'s software is not the business: weak, unless the sender\'s name is a business on our list', () => {
+  let c = contact([{ from: 'Wesfarmers <wesfarmerscorporate-connect@livehire.com>' }]);
+  assert.deepEqual([c.status, c.weak, c.platform], ['weak', 'platform', 'LiveHire']);
+  assert.match(c.reason, /We only found a job or booking site address for them/);
+  assert.equal(contact([{ from: 'x@workflow.mail.ap1.cloud.oracle.com' }]).status, 'weak', 'host ending, not the whole of oracle.com');
   assert.equal(F.platformOf('oracle.com'), null);
   assert.equal(F.platformOf('careers.hays.example'), null);
-  assert.equal(contact([{ from: 'ats-notifications@atsmail.employmenthero.com' }]).status, 'blocked');
+  assert.equal(F.isPlatform('atsmail.employmenthero.com'), true);
+  const list = [{ id: 'coles', name: 'Coles', privacyEmail: 'privacy@coles.example' }, { id: 'target', name: 'Target', privacyEmail: 'privacy@target.example' }];
+  c = F.contactFor(senderOf([{ from: 'Coles Careers <notification@smartrecruiters.com>' }]), NOW2, null, list);
+  assert.deepEqual([c.status, c.email, c.grade, c.known, c.listedId], ['ready', 'privacy@coles.example', 'P', 'Coles', 'coles']);
+});
+
+test('addressIssue: personal, platform, machine, marketing, or fine', () => {
+  const is = (a, want) => assert.equal(F.addressIssue(a), want, a);
+  for (const a of ['jo@gmail.com', 'jo@bigpond.com', 'jo@outlook.com.au']) is(a, 'personal');
+  for (const a of ['x@smartrecruiters.com', 'recruitment-627@mail.pageuppeople.com', 'a@talent.icims.com', 'b@livehire.com', 'c@myworkday.com', 'd@en25.com', 'e@proxyvote.com', 'f@sevenrooms.com', 'g@vcita.com', 'h@greenhouse.io', 'i@jobadder.com', 'j@sendgrid.net']) is(a, 'platform');
+  for (const a of ['no-reply@shop.example', 'reply-77fdthdbkywezpdlymh2yx64q4.10206@shop.example', 'bounce@shop.example', 'autoreply@shop.example', 'campaigns@shop.example', 'survey@shop.example', 'timesheets@au.agency.example', 'ticketbooth+l23w24@events.example', '82d5aeae-ef03-45cd-857f-7665096c9751@shop.example']) is(a, 'machine');
+  for (const a of ['hello@e.shop.example', 'x@em.shop.example', 'x@email.shop.example', 'x@mail.shop.example', 'x@news.shop.example', 'x@research.shop.example', 'x@sr.shop.example', 'x@m.shop.example']) is(a, 'marketing');
+  for (const a of ['privacy@shop.example', 'info@shop.com.au', 'kim.lee@agency.example', 'careers@au.agency.example']) is(a, '');
+});
+
+test('pickAddress and ccAddresses: only good addresses; privacy, then role, then the main web address', () => {
+  const s = senderOf([{ from: 'Kim <kim.lee@agency.example>' }, { from: 'Agency <no-reply@agency.example>' }, { from: 'Agency <hello@mail.agency.example>' },
+    { from: 'Agency <careers@au.agency.example>' }, { from: 'Agency <info@agency.example>' }, { from: 'Agency <privacy@agency.example>' }, { sent: true, to: 'kim.lee@agency.example' }]);
+  assert.equal(F.pickAddress(s), 'privacy@agency.example');
+  assert.deepEqual(F.ccAddresses(s, 'privacy@agency.example'), ['info@agency.example', 'careers@au.agency.example', 'kim.lee@agency.example']);
+  assert.deepEqual(F.ccAddresses(s, 'privacy@elsewhere.example'), [], 'only the same main web address');
+  const c = F.contactFor(s, NOW2);
+  assert.deepEqual([c.status, c.email, c.cc], ['ready', 'privacy@agency.example', ['info@agency.example', 'careers@au.agency.example', 'kim.lee@agency.example']]);
+  const many = senderOf(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(x => ({ from: x + '.lee@agency.example' })));
+  assert.equal(F.ccAddresses(many, 'a.lee@agency.example').length, 4, 'at most 4 copies');
+  assert.equal(F.pickAddress(senderOf([{ from: 'no-reply@agency.example' }])), '');
+});
+
+test('fallbackAddress: best weak address, marketing before automatic before job site', () => {
+  const s = senderOf([{ from: 'Shop <no-reply@shop.example>' }, { from: 'Shop <hello@e.shop.example>' }, { from: 'Shop <bounce-1@shop.example>' }]);
+  assert.deepEqual(F.fallbackAddress(s), { email: 'hello@e.shop.example', issue: 'marketing' });
+  assert.equal(F.fallbackAddress(senderOf([{ from: 'mailer-daemon@shop.example' }])), null);
+  assert.equal(F.fallbackAddress(senderOf([{ from: 'Sam <sam@gmail.com>' }])), null, 'never personal');
+});
+
+test('companyByName: whole words, longest name, everyday words only at the start', () => {
+  const list = [{ id: 'coles', name: 'Coles' }, { id: 'target', name: 'Target' }, { id: 'up', name: 'Up' }, { id: 'jb', name: 'JB Hi-Fi' }, { id: 'vic', name: 'Virgin Australia' }, { id: 'virgin', name: 'Virgin' }];
+  const id = n => (F.companyByName(n, list) || {}).id;
+  assert.equal(id('Coles Careers'), 'coles');
+  assert.equal(id('Careers at Coles'), 'coles');
+  assert.equal(id('Colestream Recruitment'), undefined, 'whole words only');
+  assert.equal(id('Target Careers'), 'target');
+  assert.equal(id('Target your next role with Hays'), 'target', 'at the start');
+  assert.equal(id('Hit your target with us'), undefined, 'an everyday word in the middle is not the business');
+  assert.equal(id('Sign up now'), undefined);
+  assert.equal(id('JB Hi-Fi Talent Team'), 'jb');
+  assert.equal(id('Virgin Australia Careers'), 'vic', 'longest name wins');
+  assert.equal(id(''), undefined);
+});
+
+test('readInstantReply: bounce, left, unread, other; only good addresses at the same business', () => {
+  const sent = { to: 'kim.lee@agency.example' }, mine = 'alex@gmail.com';
+  let r = F.readInstantReply({ from: 'Kim Lee <kim.lee@agency.example>', subject: 'Automatic reply: Privacy request [DB-7K2Q9]',
+    text: 'I no longer work at Agency. Please contact Sam Wu (sam.wu@agency.example) or privacy@agency.example. You wrote from alex+deletebot@gmail.com. My personal address is kim@gmail.com.' }, sent, mine);
+  assert.deepEqual(r, { kind: 'left', address: 'privacy@agency.example', others: ['sam.wu@agency.example'] });
+  r = F.readInstantReply({ from: 'Agency <info@agency.example>', subject: 'Auto: Privacy request', text: 'This mailbox is not monitored. Please contact reception@agency.example or visit our site. Do not reply to noreply@agency.example.' }, { to: 'info@agency.example' }, mine);
+  assert.deepEqual(r, { kind: 'unread', address: 'reception@agency.example', others: [] });
+  r = F.readInstantReply({ from: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>', subject: 'Delivery Status Notification (Failure)',
+    text: 'Your message wasn\'t delivered to kim.lee@agency.example because the address couldn\'t be found. Subject: Privacy request [DB-7K2Q9]' }, sent, mine);
+  assert.deepEqual(r, { kind: 'bounce', address: '', others: [] });
+  r = F.readInstantReply({ from: 'Kim <kim.lee@agency.example>', subject: 'Automatic reply', text: 'I have left the company. Please email privacy@other-firm.example.' }, sent, mine);
+  assert.deepEqual(r, { kind: 'left', address: '', others: [] }, 'an address at another business is never offered');
+  r = F.readInstantReply({ from: 'Agency Privacy <privacy@agency.example>', subject: 'RE: Privacy request [DB-7K2Q9]', text: 'Thanks Alex, we have deleted your details.' }, { to: 'privacy@agency.example' }, mine);
+  assert.equal(r.kind, 'other');
 });
 
 test('ready: a privacy address, a shared mailbox, or an address the person wrote to recently', () => {
@@ -389,7 +461,7 @@ test('check, never selected: staff who may have left, bulk-only senders, mailing
   c = contact([{ from: 'Shop <hello@shop.example>', unsub: true }, { from: 'Shop <hello@shop.example>', unsub: true }]);
   assert.deepEqual([c.status, c.grade], ['check', 'C']); assert.match(c.reason, /only ever sent you bulk mail/);
   c = contact([{ from: 'Lender <hello@m.lender.example>' }]);
-  assert.equal(c.status, 'check'); assert.match(c.reason, /set up for sending mail/);
+  assert.deepEqual([c.status, c.weak], ['weak', 'marketing']); assert.match(c.reason, /We only found a marketing address for them/);
   c = contact([{ from: 'Recruitment <recruitment@agency.gov.au>' }]);
   assert.equal(c.status, 'check'); assert.match(c.reason, /government agency/);
   assert.equal(contact([{ from: 'Sam <sam.jones1987@gmail.com>' }]).status, 'blocked', 'a personal mailbox never written to');

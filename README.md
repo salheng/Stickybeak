@@ -18,6 +18,7 @@ Static site. No build step, no backend, no storage. Brief: `~/Desktop/deletebot.
 | `MAX_OUTLOOK_MESSAGES` | `1000000` | Most Outlook emails to list, newest first. Listing is cheap: 1,000 per request. |
 | `SENDING_ENABLED` | `true` | On: emails are really sent from the person's own mailbox. Off: the whole journey runs and shows what would be sent, nothing is sent and the send permission is never asked for. |
 | `TEST_RECIPIENT` | `''` | `''`: emails go to the real companies. If set, every email goes to this address instead. `'self'` means the address you sign in with (its +deletebot form), so no personal address sits in this public file. |
+| `WATCH_MINUTES` | `10` | After sending, keep access this long and watch for instant replies (bounces, "I've left", "not monitored") so the request can go to the right address straight away. `0` turns it off. Gmail only. |
 | `LIMITED_MODE` | `false` | Asks for `gmail.metadata` only: full scan, no member numbers, no folder, no Check my replies. |
 | `PER_COMPANY` | `3` | Emails read per company in step 1 of the scan (the companies on our list). Step 2 then looks through every other sender. |
 | `BODIES_PER_COMPANY` | `2` | Full emails opened per matched company, to look for a member number. |
@@ -45,7 +46,7 @@ Providers: Gmail and Outlook get the scan. Yahoo, iCloud and others don't: they 
 - `js/service.js`: the site's only call to our service (summary and check-ins). Sends the Google sign-in token and five fields per request.
 - `service/`: Cloudflare Worker (not deployed). `src/service.js` logic, `src/jwt.js` checks Google's sign-in token, `src/ses.js` sends with Amazon SES, `src/store.js` D1, `schema.sql`, `wrangler.toml` (placeholders), `review-mailbox/cleanup.gs` the 7-day clean-up for the review mailbox.
 - `js/demo.js`: made-up companies and a pretend inbox, used only with `?demo`.
-- `data/companies.json`: 50 companies, 30 with a checked contact. See below.
+- `data/companies.json`: 305 companies, 185 with a privacy email and 85 with a request form. See below.
 - `privacy.html`, `terms.html`: drafts for legal review.
 - `data/logos.json`: every company logo as a 72px WebP, in one file. Built by `tools/logos.js` from `logos/` (the source files, not served).
 
@@ -65,13 +66,29 @@ Demo: `?demo` for the first visit; press Check my replies in the demo for the se
 
 `privacyEmail` and `requestFormUrl` are only filled when we saw them on the company's own privacy page (`privacyPolicyUrl`, `checkedOn`). Endeavour's address was hidden by Cloudflare on the page; it was decoded from the page's own link. `domains` are sender domains for matching, not contacts, and weren't each verified.
 
-Each company also has a `playbook`, read from its own privacy policy on 18 Dec 2026 (`research/policies-2026-12-18.json`, not served). `draft()` in `js/lib.js` uses it so one email covers everything: linked programs on the same customer record (`alsoCovers`), what the company says it must keep by law (`keepsByLaw`), how it may confirm identity (`verify`: a code or link to the sending address by default, never ID documents), and, for companies with both an email and a form, a line asking them to treat the email as the form request. 51 of 150 companies can be contacted.
+Each company also has a `playbook`, read from its own privacy policy on 18 Dec 2026 (`research/policies-2026-12-18.json`, not served). `draft()` in `js/lib.js` uses it so one email covers everything: linked programs on the same customer record (`alsoCovers`), what the company says it must keep by law (`keepsByLaw`), how it may confirm identity (`verify`: a code or link to the sending address by default, never ID documents), and, for companies with both an email and a form, a line asking them to treat the email as the form request. 51 of the first 150 companies could be contacted.
+
+On 21 Dec 2026 the list was merged with the 300-company research on Flashdrive (`DeleteBot-research-300-2026-12-15.zip`, `research/final300`): 305 companies, 235 contactable. Companies already here kept their own entry and only gained a contact where they had none; 4 research entries whose only web address already belongs to another company here were left out (ubank, Lebara, YouTube Premium, felix); 9 marked "needs a manual check" had their contact left out; PDF forms were not used as request forms.
 
 Earlier note: 20 companies are "found, but no contact yet", mostly because the site blocked our automated check or loaded by JavaScript only (Woolworths, BIG W, JB Hi-Fi, Officeworks, Qantas, Virgin, Jetstar, Optus, Flybuys and others). These need checking by hand in a browser. Search results suggest `privacy@woolworths.com.au`, but it isn't in the list because we couldn't see it on Woolworths' own page.
 
+## Which address a request goes to
+
+`DBFind.addressIssue(email)` says what's wrong with an address: `personal` (Gmail, Outlook, Bigpond), `platform` (job, booking, survey and mailing sites that send for other businesses), `machine` (no-reply, reply-tracking, bounce, random IDs, plus-tagged), `marketing` (mail subdomains such as `e.`, `email.`, `news.`), or `''` for fine.
+
+- A business on the checked list always gets its listed privacy address.
+- A business found in the inbox gets its best good address (`pickAddress`: privacy@, then role addresses, then the main web address), with up to 4 other good addresses at the same business copied in (`ccAddresses`). No copies in test mode.
+- A job-site sender whose name is a business on the list ("Coles Careers") gets that business's listed address (`companyByName`).
+- If only a weak address exists, the request still goes there (`fallbackAddress`; never personal, mailer-daemon, postmaster or bounce addresses) and the card says so. Job-site sends carry the business name on the To line.
+- Personal mailboxes are never offered. A typed address is only checked for its format.
+- Check my replies finds requests that went to a weak address. If the list now has that business's privacy address, it drafts a re-send there; if not, it says to check again later.
+- After sending, the page watches for instant replies for `WATCH_MINUTES` and offers a re-send to the address they name (`readInstantReply`). Nothing is sent without a press.
+
+`tools/needs-right-address.js <sends.json>` lists a run's weak sends and writes `research/needs-right-address.json` (not committed: it holds one person's own contacts). Each privacy address added to the lists for those businesses becomes a re-send on the next check.
+
 ## Logos
 
-140 of the 150 companies have a logo, from the DeleteBot research on Flashdrive (`DeleteBot-research-300-2026-12-15.zip`, `research/final300/logos`). Each company's `logo` in `companies.json` says where it came from (`source`, and `thirdParty` when it isn't the company's own site) and whether it needs a dark tile. The 10 without one show initials on a colour: AAMI, Amart, BCF, Catch, Dymocks, Event Cinemas, rebel, St.George, Supercheap Auto, Tripadvisor.
+289 of the 305 companies have a logo, from the DeleteBot research on Flashdrive (`DeleteBot-research-300-2026-12-15.zip`, `research/final300/logos`). Each company's `logo` in `companies.json` says where it came from (`source`, and `thirdParty` when it isn't the company's own site) and whether it needs a dark tile. The 10 without one show initials on a colour: AAMI, Amart, BCF, Catch, Dymocks, Event Cinemas, rebel, St.George, Supercheap Auto, Tripadvisor.
 
 The page loads all logos in one file at the start, never one file per company: a request for `logos/kmart.png` would tell our server who the person deals with. To add or change one, put `<id>.png` or `<id>.svg` in `logos/`, set the company's `logo.file`, then:
 

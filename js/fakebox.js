@@ -37,6 +37,7 @@
       tests.push(function (m) { return ts.some(function (t) { return lc(m.subject).indexOf(t) !== -1; }); });
       return '';
     });
+    q = q.replace(/\bafter:(\d{9,})\b/g, function (_, secs) { tests.push(function (m) { return m.date >= +secs * 1000; }); return ''; });
     q = q.replace(/\bafter:(\d{4})\/(\d{1,2})\/(\d{1,2})/g, function (_, y, mo, d) {
       var t = Date.UTC(+y, +mo - 1, +d);
       tests.push(function (m) { return m.date >= t; });

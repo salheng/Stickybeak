@@ -320,3 +320,22 @@ test('banks show account records, not order emails', () => {
   assert.ok(f.some(x => x.label === 'Account records' && !x.found));
   assert.ok(!f.some(x => x.label === 'Order records'));
 });
+
+test('buildMime: copies (Cc) and a business name on the To line', () => {
+  let m = DB.buildMime('privacy@agency.example', 'Privacy request [DB-7K2Q9]', 'Hi', { cc: ['Info@agency.example', 'privacy@agency.example', 'info@agency.example', 'a@agency.example', 'b@agency.example', 'c@agency.example', 'd@agency.example'] });
+  assert.match(m, /^To: privacy@agency\.example\r\nCc: info@agency\.example, a@agency\.example, b@agency\.example, c@agency\.example\r\n/, 'no repeats, never the To address, at most 4');
+  assert.doesNotMatch(DB.buildMime('a@b.example', 's', 'b', {}), /^Cc:/m);
+  assert.throws(() => DB.buildMime('a@b.example', 's', 'b', { cc: ['not an address'] }));
+  m = DB.buildMime('x@smartrecruiters.com', 's', 'b', { toName: 'Coles "Careers" <evil@x>\r\nBcc: y@z' });
+  assert.match(m, /^To: "Coles Careers evil x Bcc y z" <x@smartrecruiters\.com>\r\n/, 'quoted, with nothing that could start a new header or address');
+  m = DB.buildMime('x@smartrecruiters.com', 's', 'b', { toName: 'Café Careers' });
+  assert.match(m, /^To: =\?UTF-8\?B\?[A-Za-z0-9+\/=]+\?= <x@smartrecruiters\.com>\r\n/, 'non-ASCII names are an encoded word, not quoted');
+});
+
+test('followUp resend: the original request with one line saying where it first went and why', () => {
+  const req = { ref: 'DB-7K2Q9', date: '2026-12-18' };
+  const orig = 'Hi Agency privacy team,\n\nPlease close my account with Agency and delete my personal information.\n\nThanks,\nAlex';
+  const t = DB.followUp('resend', { name: 'Agency' }, { name: 'Alex', email: 'alex@example.com' }, req, { original: orig, was: 'hello@e.agency.example', why: 'marketing' });
+  assert.equal(t, 'Hi Agency privacy team,\n\nI first sent this request on 18 December 2026 to hello@e.agency.example, which turned out to be a marketing address, so I’m sending it to you to make sure it reaches the right team.\n\nPlease close my account with Agency and delete my personal information.\n\nThanks,\nAlex');
+  assert.match(DB.followUp('resend', { name: 'Agency' }, { name: 'Alex', email: 'alex@example.com' }, req, { why: 'left', was: 'kim@agency.example' }), /someone who has since left[\s\S]*close my account and delete my personal information/);
+});

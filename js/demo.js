@@ -78,12 +78,17 @@
     ['boltshed', 'delete', 20, 'sent', 'moved'],
     ['marlowefinch', 'delete', 20, 'sent', 'confirm'],
     ['deskdot', 'guest', 20, 'sent', 'promised'],
-    ['ticketmoth', 'guest', 20, 'sent', 'nothing']
+    ['ticketmoth', 'guest', 20, 'sent', 'nothing'],
+    ['carewelljobs', 'delete', 20, 'sent', 'none'],
+    ['saltmarsh', 'delete', 20, 'sent', 'none']
   ];
   // Businesses not on our list, emailed at the address from the person's own emails.
   var FORGOTTEN = {
     harbourview: { name: 'Harbourview Realty', email: 'rentals@harbourview-realty.example' },
-    stepstone: { name: 'Stepstone Recruitment', email: 'consultant@stepstone-recruit.example' }
+    stepstone: { name: 'Stepstone Recruitment', email: 'consultant@stepstone-recruit.example' },
+    // Sent to weak addresses on the first visit: a job site (the business is on our list) and a marketing address (it isn't).
+    carewelljobs: { name: 'Carewell Health Cover Careers', email: 'carewell-careers@smartrecruiters.com' },
+    saltmarsh: { name: 'Saltmarsh Surf Club', email: 'hello@e.saltmarsh.example' }
   };
   var REPLY_TEXT = {
     deleted: 'Hi Alex,\n\nThanks for your request. We have deleted the personal information we no longer need, and you have been unsubscribed from marketing. Your account remains open.\n\nKind regards,\nPrivacy team',
@@ -112,7 +117,7 @@
       if (q[3] === 'failed') return;
       var tid = 'thread-' + c.id, sentId = '<' + ref.toLowerCase() + '@mail.gmail.example>';
       var subject = DB.subjectFor(q[1] === 'strip' ? 'strip' : 'delete', q[1] === 'guest', ref, !!f);
-      put({ sent: true, threadId: tid, date: when, from: me, to: c.privacyEmail, replyTo: q[0] === 'perkpile' ? plus + ', replies@deletebot.example' : plus,
+      put({ sent: true, threadId: tid, date: when, from: me, to: f && /smartrecruiters/.test(f.email) ? '"' + f.name + '" <' + f.email + '>' : c.privacyEmail, replyTo: q[0] === 'perkpile' ? plus + ', replies@deletebot.example' : plus,
         subject: subject, messageId: sentId, body: f ? 'Hi ' + c.name + ',\n\nPlease delete the personal information you hold about me.\n\nThanks,\nAlex Nguyen' : '(your request)' });
       var kind = q[4];
       if (kind === 'none') return;

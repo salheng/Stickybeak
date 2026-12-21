@@ -58,10 +58,10 @@
 
   /* ---------- Session state (memory only) ---------- */
 
-  var S;
+  var S, CONTACT_DIR = {}; // confirmed contacts outside the main list: loaded once, kept across resets
   function fresh() {
     S = {
-      mode: null, companies: S ? S.companies : [], user: { name: '', email: '' },
+      mode: null, companies: S ? S.companies : [], contactDir: CONTACT_DIR, user: { name: '', email: '' },
       rows: [], noContact: [], others: [], scanned: 0, picked: {},
       edits: {}, tagOn: true, queue: null, sentKeys: {}, manualDone: {}, refs: {}, estimates: {},
       folder: null, sumOn: true, checkin: null, summaryResult: null,
@@ -310,9 +310,8 @@
       return r.json();
     }).then(function (j) { return j.companies; });
   // Privacy contacts for businesses outside the main list, each taken from the business's own page. Fine to go without.
-  S.contactDir = {};
   if (!DEMO) fetch('data/contacts.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { contacts: [] }; }).then(function (j) {
-    (j.contacts || []).forEach(function (c) { (c.domains || []).forEach(function (d) { S.contactDir[DB.baseDomain(d)] = c; }); });
+    (j.contacts || []).forEach(function (c) { (c.domains || []).forEach(function (d) { CONTACT_DIR[DB.baseDomain(d)] = c; }); });
   }).catch(function () {});
   dataReady.then(function (list) { S.companies = list; }, function () {
     problem("We couldn't load the company list", 'Check your connection and reload the page.', '', 'Back');
@@ -1094,9 +1093,12 @@
       if (j.kind === 'person') { S.people++; return; }
       if (j.kind === 'newsletter') { S.others.push(DBFind.displayName(s)); return; }
       // Where to write, and whether it's worth writing there at all. Only 'ready' addresses are selected for the person.
-      var ct = DBFind.contactFor(s, now, S.contactDir);
+      var ct = DBFind.contactFor(s, now, S.contactDir, S.companies);
+      // A job-site sender that turned out to be a business already on the list above: one request is enough.
+      if (ct.listedId && rows.some(function (r) { return r.id === ct.listedId; })) return;
       var name = ct.known || DBFind.displayName(s);
-      var pick = ct.status === 'ready' ? j.choice : null;
+      // A weak address (marketing, automatic, job site) still goes, and is looked up again in Check my replies.
+      var pick = ct.status === 'ready' || ct.status === 'weak' ? j.choice : null;
       var company = { id: 'x:' + k, name: name, type: j.type ? j.type.label : 'Not sure what this is', domains: s.shared ? [] : [s.domain],
         privacyEmail: ct.email, requestFormUrl: null, sensitive: j.group === 'C', synthetic: true, warning: '' };
       rows.push({ id: company.id, company: company, forgotten: true, sender: s, judged: j, contact: ct, group: j.kind === 'notsure' ? 'notsure' : 'forgotten',
@@ -1118,7 +1120,7 @@
     // Keep what the person already changed.
     rows.forEach(function (r) {
       var p = prev[r.id];
-      if (p && !p.manual && !p.addressEdited && r.contact && r.contact.status !== 'ready') p = null; // no longer safe to select for them
+      if (p && !p.manual && !p.addressEdited && r.contact && r.contact.status !== 'ready' && r.contact.status !== 'weak') p = null; // no longer safe to select for them
       if (p) { r.choice = p.choice; r.manual = p.manual; r.rule = p.rule; if (p.addressEdited) { r.company.privacyEmail = p.company.privacyEmail; r.addressEdited = true; } }
     });
     rows.sort(function (a, b) {
@@ -1405,7 +1407,8 @@
       reason = r.choice === r.pick && !r.rule ? (r.reason || '') : '';
       if (ct && ct.status !== 'ready' && (!r.choice || r.choice === 'skip')) reason = (ct.status === 'blocked' ? 'We can\u2019t email them. ' : 'Not selected. ') + ct.reason;
       if (r.choice && r.choice !== 'skip') addr = !c.privacyEmail ? (ct && ct.status === 'blocked' ? ct.reason + ' ' : 'We didn\u2019t find an address to write to. ') + 'Add an address under Read the email, or we won\u2019t send it.' :
-        'Sends to ' + c.privacyEmail + '. ' + (!ct ? 'You typed this address.' : ct.grade === 'P' ? ct.reason : ct.status === 'check' ? 'Check it first. ' + ct.reason : 'Found in your emails, so it may be out of date.');
+        ct && ct.status === 'weak' ? ct.reason :
+        'Sends to ' + c.privacyEmail + copyWords(r) + '. ' + (!ct ? 'You typed this address.' : ct.grade === 'P' ? ct.reason : ct.status === 'check' ? 'Check it first. ' + ct.reason : 'Found in your emails, so it may be out of date.');
       else if (r.choice === 'skip' && r.choice !== r.pick) reason = "We won't email them.";
     } else {
       reason = r.choice === 'skip' && r.group !== 'safe' ? "We won't email them." : (c.warning || '');
@@ -1419,6 +1422,18 @@
     row.querySelector('.link').hidden = !r.choice || r.choice === 'skip';
   }
 
+  // Copies (Cc): other good addresses at the same business, for businesses found in the inbox only. None in test mode.
+  function copiesFor(r) {
+    if (!r.forgotten || !r.sender || !r.company.privacyEmail || S.mode !== 'gmail') return [];
+    if (!DEMO && DB.testRecipient(CFG.TEST_RECIPIENT, S.user.email) !== null) return [];
+    if (r.contact && r.contact.status === 'weak' && !r.addressEdited) return [];
+    return DBFind.ccAddresses(r.sender, r.company.privacyEmail);
+  }
+  function copyWords(r) { var cc = copiesFor(r); return cc.length ? ', with a copy to ' + cc.join(', ') : ''; }
+  // For a job-site address, the business's name goes on the To line, so a later visit knows who it was for.
+  function toNameFor(r) {
+    return r.forgotten && !r.addressEdited && r.contact && r.contact.weak === 'platform' ? r.company.name : '';
+  }
   function going() { return S.rows.filter(function (r) { return r.choice && r.choice !== 'skip'; }); }
   function noAddress(r) { return r.forgotten && !r.company.privacyEmail; }
   function updateDock() {
@@ -1470,10 +1485,11 @@
     if (!c.privacyEmail) return 'Goes through ' + c.name + '’s web form. You’ll paste this text in yourself.';
     var to = recipient(r);
     if (!to) return 'We didn\u2019t find an address to write to. Add one below.';
-    var s = 'To ' + to + (to !== c.privacyEmail ? ' (test address, instead of ' + c.privacyEmail + ')' : '');
+    var s = 'To ' + to + (to !== c.privacyEmail ? ' (test address, instead of ' + c.privacyEmail + ')' : '') + copyWords(r);
     if (S.user.email) s += ', from ' + S.user.email;
     if (replyTo().length) s += '. Replies go to ' + replyTo().join(' and ');
-    if (r.forgotten) s += '. This address is from your emails, so it may be out of date.';
+    if (r.forgotten && r.contact && r.contact.status === 'weak' && !r.addressEdited) s += '. ' + r.contact.reason;
+    else if (r.forgotten) s += '. This address is from your emails, so it may be out of date.';
     else if (c.checkedOn) s += '. Address checked on ' + formatDate(c.checkedOn) + '.';
     else if (c.demo) s += '. Made-up address for the demo.';
     return s;
@@ -1506,8 +1522,8 @@
   $('mailSave').onclick = function () {
     if (openRow.forgotten) {
       var a = DB.cleanHeader($('mailAddr').value).toLowerCase();
-      if (a && (!DB.isEmail(a) || DBFind.isNoReply(a))) {
-        $('mailAddrHint').textContent = DB.isEmail(a) ? 'That looks like a no-reply address. Use one a person reads.' : 'That doesn\u2019t look like an email address.';
+      if (a && !DB.isEmail(a)) { // an address typed on purpose is only checked for its format
+        $('mailAddrHint').textContent = 'That doesn\u2019t look like an email address.';
         $('mailAddr').focus();
         return;
       }
@@ -1642,7 +1658,7 @@
     }
 
     var items = emailRows.map(function (r) {
-      return { key: refFor(r), companyId: r.id, row: r, to: recipient(r), subject: subjectFor(r), body: finalBody(r), replyTo: replyTo() };
+      return { key: refFor(r), companyId: r.id, row: r, to: recipient(r), cc: copiesFor(r), toName: toNameFor(r), subject: subjectFor(r), body: finalBody(r), replyTo: replyTo() };
     });
     S.queue = new DB.SendQueue(items, sendOne);
     if (!LIMITED && !MS() && items.length) box.appendChild(el('p', { class: 'note', id: 'folderNote', text: S.dryRun ?
@@ -1711,7 +1727,7 @@
   function sendOne(it) {
     if (S.sentKeys[it.key]) return Promise.resolve(); // never twice
     if (S.dryRun) return new Promise(function (r) { setTimeout(r, reduced ? 0 : 120); });
-    var raw = DB.rawForGmail(it.to, it.subject, it.body, { replyTo: it.replyTo });
+    var raw = DB.rawForGmail(it.to, it.subject, it.body, { replyTo: it.replyTo, cc: it.cc, toName: it.toName });
     return S.gmail.send(raw).then(function (res) {
       return new Promise(function (r) { setTimeout(function () { r(res); }, 300); });
     });
@@ -1775,7 +1791,7 @@
     }).then(function () {
       var c = S.queue.counts();
       setSendButtons();
-      if (!c.failed) revokeAfterSend();
+      if (!c.failed) watchThenRevoke();
       else $('sendErr').textContent = plural(c.failed, 'email was', 'emails were') + " not sent. You can try those again. Emails that went, or might have, won't be sent twice.";
     });
   }
@@ -1798,14 +1814,14 @@
   function sendRow(e) {
     var r = e.item.row;
     return el('article', { class: 'row', 'data-key': e.key, 'data-company': r.id },
-      el('div', null, el('h3', { text: r.company.name }), el('p', { class: 'meta', text: 'To ' + e.item.to })),
+      el('div', null, el('h3', { text: r.company.name }), el('p', { class: 'meta', text: 'To ' + e.item.to + (e.item.cc && e.item.cc.length ? ', copy to ' + e.item.cc.join(', ') : '') })),
       el('span', { class: 'status', role: 'status' }),
       el('details', { class: 'preview' }, el('summary', { text: S.dryRun ? 'Read what would have been sent' : 'Read the email' }),
         el('pre', { text: previewText(e.item) })),
       el('p', { class: 'meta err' }));
   }
   function previewText(it) {
-    return 'To: ' + it.to + (it.replyTo && it.replyTo.length ? '\nReply-To: ' + it.replyTo.join(', ') : '') + '\nSubject: ' + it.subject + '\n\n' + it.body;
+    return 'To: ' + (it.toName ? '"' + it.toName + '" <' + it.to + '>' : it.to) + (it.cc && it.cc.length ? '\nCc: ' + it.cc.join(', ') : '') + (it.replyTo && it.replyTo.length ? '\nReply-To: ' + it.replyTo.join(', ') : '') + '\nSubject: ' + it.subject + '\n\n' + it.body;
   }
   function paintSendRow(e) {
     var row = document.querySelector('#slist [data-key="' + e.key + '"]');
@@ -1880,8 +1896,141 @@
     deliverSummary(S.summaryCtx);
   }
 
+  /*
+   * After sending, keep our access for a few minutes and watch for instant replies: bounces, "I've left",
+   * "nobody reads this mailbox". Those name the right address while the person is still here, so the request
+   * can go again straight away. Nothing is sent without a press. Then access is removed as before.
+   *   Every 30 seconds: search "after:<send time> -in:sent -in:chats" for mail that carries one of our references,
+   *   comes from a business we just wrote to, or is a delivery failure. Other new mail is never opened.
+   *   A message is matched to a request by its DB- reference (bounces quote the subject) or by the same business web address.
+   */
+  var W = null;
+  var WATCH_EVERY = DEMO ? 1500 : 30000;
+  function watchMinutes() { var m = CFG.WATCH_MINUTES == null ? 10 : +CFG.WATCH_MINUTES; return DEMO ? (/[?&]watch\b/.test(location.search) ? 1 : 0) : (m > 0 ? Math.min(m, 30) : 0); }
+  function watchThenRevoke() {
+    var mins = watchMinutes(), sent = S.queue ? S.queue.items.filter(function (e) { return e.status === 'sent'; }) : [];
+    if (S.mode !== 'gmail' || LIMITED || MS() || S.dryRun || !mins || !sent.length || W) return revokeAfterSend();
+    var box = el('div', { class: 'sharebox watchbox', id: 'watchBox' });
+    $('slist').parentNode.insertBefore(box, $('sendErr'));
+    W = { S: S, start: Date.now(), until: Date.now() + mins * 60000, seen: {}, notes: [], offers: [], box: box, busy: false, sentKeys: {},
+      client: DEMO ? S.gmail : new window.GmailClient({ getToken: function () { return S.token; }, concurrency: 2, rate: 5 }),
+      items: sent.map(function (e) { return e.item; }) };
+    $('toDone').textContent = 'Finish now';
+    paintWatch();
+    W.tick = setInterval(paintWatch, 1000);
+    W.poll = setInterval(pollWatch, WATCH_EVERY);
+    setTimeout(pollWatch, DEMO ? 300 : 8000);
+  }
+  // skipRevoke: the caller removes access itself (Finish), so it only ever happens once.
+  function stopWatch(skipRevoke) {
+    if (!W) return;
+    var w = W; W = null;
+    clearInterval(w.tick); clearInterval(w.poll);
+    if (w.client !== S.gmail && w.client.stop) w.client.stop();
+    if (w.box && w.box.parentNode) {
+      var live = w.box.querySelector('.watchlive'); if (live) live.textContent = 'Stopped checking for instant replies.';
+      Array.prototype.forEach.call(w.box.querySelectorAll('button, input'), function (b) { b.disabled = true; });
+    }
+    if (w.S !== S) return; // the page moved on (Stop, Disconnect, Wipe): access was already dealt with
+    $('toDone').textContent = 'Finish';
+    if (!skipRevoke) revokeAfterSend();
+  }
+  function pollWatch() {
+    var w = W;
+    if (!w) return;
+    if (w.S !== S || !S.token && !DEMO) return stopWatch(true);
+    if (Date.now() >= w.until) { if (!w.sending) stopWatch(); return; }
+    if (w.busy) return;
+    w.busy = true;
+    var tail = ' after:' + Math.floor((w.start - 120000) / 1000) + ' -in:sent -in:chats';
+    var hosts = {};
+    w.items.forEach(function (x) { var h = DB.baseDomain(String(x.row.company.privacyEmail).split('@')[1] || ''); if (h && !DBFind.isShared(h)) hosts[h] = true; });
+    var queries = DB.refFilterQueries(w.items.map(function (x) { return x.key; }))
+      .concat(['from:(mailer-daemon OR postmaster)'], Object.keys(hosts).length ? [window.GmailClient.fromQuery(Object.keys(hosts))] : []);
+    Promise.all(queries.map(function (q) { return w.client.search(q + tail, 50).catch(function () { return { ids: [] }; }); })).then(function (rs) {
+      var r = { ids: [].concat.apply([], rs.map(function (x) { return x.ids || []; })) };
+      var fresh = (r.ids || []).filter(function (m) { return !w.seen[m.id]; });
+      fresh.forEach(function (m) { w.seen[m.id] = true; });
+      return Promise.all(fresh.slice(0, 25).map(function (m) { return w.client.read(m.id).catch(function () { return null; }); }));
+    }).then(function (msgs) {
+      if (W !== w) return;
+      msgs.filter(Boolean).forEach(function (m) { instantReply(w, m); });
+      w.busy = false; paintWatch();
+    }, function () { w.busy = false; }); // a failed look is tried again next time
+  }
+  function instantReply(w, m) {
+    var from = DB.parseFrom(m.from);
+    if (!from || from.email === S.user.email) return;
+    var ref = DB.refIn(m.subject) || DB.refIn(m.text);
+    var it = ref ? w.items.filter(function (x) { return x.key === ref; })[0] : null;
+    if (!it && !/^(mailer-daemon|postmaster)@/.test(from.email)) {
+      var same = w.items.filter(function (x) { return DB.baseDomain(String(x.row.company.privacyEmail).split('@')[1] || '') === DB.baseDomain(from.domain); });
+      if (same.length === 1) it = same[0];
+    }
+    if (!it || w.notes.some(function (n) { return n.key === it.key; })) return;
+    var c = it.row.company, was = c.privacyEmail, r = DBFind.readInstantReply(m, { to: was }, S.user.email);
+    var why = { bounce: 'your email to ' + was + ' bounced', left: 'the person has left', unread: 'nobody reads that mailbox' }[r.kind];
+    if (!why) { w.notes.push({ key: it.key, text: c.name + ' has replied already. It\u2019s in your ' + (S.folder && S.folder.ok ? FOLDER + ' folder' : 'inbox') + '.' }); return; }
+    if (r.address) w.offers.push({ key: it.key, item: it, kind: r.kind, to: r.address, cc: r.others, on: true, status: '',
+      text: c.name + ': ' + why + '. Send to ' + r.address + (r.others.length ? ', copy to ' + r.others.join(', ') : '') });
+    else w.notes.push({ key: it.key, text: c.name + ': ' + why + ', and the reply gave no other address. We\u2019ll look for a better one when you press Check my replies.' });
+    w.notes.push({ key: it.key, hidden: true });
+  }
+  function paintWatch() {
+    var w = W;
+    if (!w) return;
+    if (w.S !== S) return stopWatch(true);
+    var left = Math.max(0, w.until - Date.now()), mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60;
+    var sig = w.notes.length + ':' + w.offers.map(function (o) { return o.status + o.on; }).join(',');
+    if (w.sig !== sig) {
+      w.sig = sig;
+      clear(w.box);
+      w.box.append(el('h2', { text: 'Keep this page open' }),
+        el('p', { class: 'watchlive', role: 'status' }),
+        el('p', { class: 'meta', text: 'Some businesses answer within minutes to say an address is wrong or the person has left. If that happens, you can send the request to the right place straight away. Then we remove our access.' }));
+      w.notes.filter(function (n) { return !n.hidden; }).forEach(function (n) { w.box.append(el('p', { class: 'meta', text: n.text })); });
+      w.offers.forEach(function (o) {
+        w.box.append(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: o.on, disabled: !!o.status,
+          onchange: function (e) { o.on = e.target.checked; paintWatch(); } }), el('span', { text: o.text + (o.status ? '. ' + o.status : '') })));
+      });
+      var todo = w.offers.filter(function (o) { return o.on && !o.status; });
+      var acts = el('div', { class: 'acts left' });
+      if (w.offers.length) acts.append(el('button', { class: 'btn', text: 'Send to the new addresses' + (todo.length ? ' (' + todo.length + ')' : ''), disabled: !todo.length || !!w.sending, onclick: resendOffers }));
+      acts.append(el('button', { class: 'btn alt', text: 'Stop checking', onclick: function () { stopWatch(); } }));
+      w.box.append(acts);
+    }
+    var live = w.box.querySelector('.watchlive');
+    if (live) live.textContent = 'Checking for instant replies for ' + mm + ':' + (ss < 10 ? '0' : '') + ss + ' more.';
+    if (!left && !w.sending) stopWatch();
+  }
+  // Only on a press. The same request, with one opening line saying where it first went and why. Never sent twice.
+  function resendOffers() {
+    var w = W;
+    if (!w || w.sending) return;
+    var list = w.offers.filter(function (o) { return o.on && !o.status; });
+    if (!list.length) return;
+    var test = DEMO ? null : DB.testRecipient(CFG.TEST_RECIPIENT, S.user.email);
+    var items = list.map(function (o) {
+      var it = o.item, c = it.row.company;
+      return { key: it.key + ':to:' + o.to, offer: o, to: test !== null ? test : o.to, cc: test !== null ? [] : o.cc, subject: it.subject, replyTo: it.replyTo,
+        body: DB.followUp('resend', c, S.user, { ref: it.key, date: new Date(w.start).toISOString().slice(0, 10) }, { original: it.body, was: c.privacyEmail, why: o.kind, noAccount: !!c.synthetic }) };
+    });
+    w.sending = true;
+    var q = new DB.SendQueue(items, function (x) {
+      if (S.sentKeys[x.key]) return Promise.resolve();
+      return S.gmail.send(DB.rawForGmail(x.to, x.subject, x.body, { replyTo: x.replyTo, cc: x.cc }));
+    });
+    q.run(function (e) {
+      if (e.status === 'sent' || e.status === 'unknown') S.sentKeys[e.key] = true;
+      e.item.offer.status = e.status === 'sending' ? 'Sending' : e.status === 'sent' ? 'Sent' : e.status === 'failed' ? 'Not sent: ' + e.error : 'Not sure it went. We won\u2019t send it again';
+      if (e.status === 'failed') e.item.offer.status = ''; // refused outright: can be pressed again
+      paintWatch();
+    }).then(function () { w.sending = false; w.sig = ''; paintWatch(); });
+  }
+
   $('toDone').onclick = function () {
     if (S.queue && S.queue.running) return;
+    stopWatch(true);
     if (S.mode === 'gmail' && (S.token || (DEMO && S.revoked == null))) revoke(function () { paintRevoke(); afterAccessRemoved(); });
     else afterAccessRemoved();
     renderDone();

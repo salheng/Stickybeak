@@ -200,8 +200,8 @@ async function storageEmpty(page) {
     await page.fill('#m-kmart', 'KM 9988');
     await page.fill('#pSearch', 'uber');
     await page.check('#p-uber');
-    await page.fill('#pSearch', 'officeworks');
-    check(await page.$eval('#p-officeworks', i => i.disabled), 'no-contact company cannot be picked');
+    await page.fill('#pSearch', 'commbank');
+    check(await page.$eval('#p-commbank', i => i.disabled), 'no-contact company cannot be picked');
     await page.screenshot({ path: SHOTS + '/5-pick-phone.png', fullPage: true });
     await page.click('#pickNext');
     await page.waitForSelector('#review:not([hidden])');
@@ -245,7 +245,7 @@ async function storageEmpty(page) {
   }
 
   /* ---------- Mode A, pretend Google, sending OFF: full scan of the test inbox ---------- */
-  const cfgBase = { GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com', SENDING_ENABLED: false, TEST_RECIPIENT: '', MAX_MESSAGES: 10000, BODIES_PER_COMPANY: 3, CONCURRENCY: 4, REQUESTS_PER_SECOND: 200 };
+  const cfgBase = { GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com', SENDING_ENABLED: false, TEST_RECIPIENT: '', MAX_MESSAGES: 10000, BODIES_PER_COMPANY: 3, CONCURRENCY: 4, REQUESTS_PER_SECOND: 200, WATCH_MINUTES: 0 };
   const row = id => `.row[data-id="${id}"]`;
   const picked = (page, id) => page.$eval(row(id), r => { const c = r.querySelector('input[type=radio]:checked'); return c ? c.value : null; });
   {
@@ -262,7 +262,7 @@ async function storageEmpty(page) {
     check((await page.textContent('#liveSub')) === 'All ' + total.toLocaleString('en-AU') + ' emails checked', 'every email accounted for: ' + await page.textContent('#liveSub') + ' vs ' + total);
     check((await page.textContent('#liveWord')).endsWith('found'), 'counter no longer says "so far"');
     const stats = await page.$eval('#scanStats pre', p => p.textContent);
-    check(stats.includes('Emails accounted for: ' + total + ' (complete)') && /Step 1, our 150 companies: \d+ s/.test(stats) && stats.includes('Searches that missed the email that led to them: 0'), 'scan details panel: ' + stats.split('\n').slice(0, 3).join(' | '));
+    check(stats.includes('Emails accounted for: ' + total + ' (complete)') && /Step 1, our 305 companies: \d+ s/.test(stats) && stats.includes('Searches that missed the email that led to them: 0'), 'scan details panel: ' + stats.split('\n').slice(0, 3).join(' | '));
     check(!/harbourside|kmart|coles|alex@/i.test(stats), 'scan details name no one');
     const tiles = await page.$$eval('#grid .nm', a => a.map(x => x.textContent));
     check(!tiles.some(t => /Sam|Priya|Joe/.test(t)), 'no tiles for people or not-sure senders: ' + tiles.join(','));
@@ -307,9 +307,9 @@ async function storageEmpty(page) {
     // edit the address of a forgotten business
     await page.click(row('x:harbourside-realty.com.au') + ' .link');
     check(await page.isVisible('#mailAddrField') && (await page.inputValue('#mailAddr')) === 'rentals@harbourside-realty.com.au', 'address shown and editable');
-    await page.fill('#mailAddr', 'no-reply@harbourside-realty.com.au');
+    await page.fill('#mailAddr', 'harbourside-realty.com.au');
     await page.click('#mailSave');
-    check(await page.isVisible('#mail') && (await page.textContent('#mailAddrHint')).includes('no-reply'), 'no-reply address refused');
+    check(await page.isVisible('#mail') && (await page.textContent('#mailAddrHint')).includes('doesn’t look like an email address'), 'a typed address is checked for its format only');
     await page.fill('#mailAddr', 'info@harbourside-realty.com.au');
     await page.click('#mailSave');
     check(await page.$eval(row('x:harbourside-realty.com.au') + ' .foot .addr', p => p.textContent.includes('info@harbourside-realty.com.au')), 'changed address used');
@@ -530,6 +530,56 @@ async function storageEmpty(page) {
     await ctx.close();
   }
 
+  /* ---------- After sending: copies (Cc), then a watch for instant replies before access is removed ---------- */
+  {
+    const log = [], box = testBox();
+    const { page, errors, ctx } = await newPage(browser, { config: Object.assign({}, cfgBase, { SENDING_ENABLED: true, WATCH_MINUTES: 1 }) });
+    await mockGoogle(page, box, log);
+    await page.goto(BASE);
+    await page.waitForFunction(() => window.google && window.google.accounts);
+    await via(page, '#connect');
+    await page.waitForSelector('#liveDone:not([hidden])', { timeout: 60000 });
+    await page.click('#toReview');
+    await page.click('#toConfirm');
+    await page.check('input[name=checkin][value=no]');
+    await page.click('#confSend');
+    await page.waitForSelector('#watchBox', { timeout: 30000 });
+    check((await page.textContent('#watchBox')).includes('Keep this page open') && /Checking for instant replies for [01]:\d\d more/.test(await page.textContent('#watchBox')), 'countdown box shown after sending: ' + (await page.textContent('#watchBox')).slice(0, 120));
+    check(await page.evaluate(() => __gis.revoked.length) === 0, 'access is kept while watching');
+    const first = box.sent.map(x => x.raw);
+    const hdr = (raw, h) => ((raw.match(new RegExp('^' + h + ': (.*)$', 'm')) || [])[1] || '').trim();
+    const withCc = first.filter(r => hdr(r, 'Cc'));
+    check(withCc.length > 0 && withCc.every(r => hdr(r, 'Cc').split(', ').length <= 4 && hdr(r, 'Cc').split(', ').every(a => a.split('@')[1].endsWith(hdr(r, 'To').split('@')[1].replace(/^.*?([^.]+\.[^.]+(\.au)?)$/, '$1')))), 'copies go to other addresses at the same business, at most 4: ' + withCc.map(r => hdr(r, 'To') + ' cc ' + hdr(r, 'Cc')).slice(0, 2).join(' | '));
+    check(!first.some(r => /@(gmail|outlook|bigpond)\./.test(hdr(r, 'To') + hdr(r, 'Cc'))), 'nothing goes to a personal mailbox');
+    // two instant replies arrive: someone has left (and names the right address), and a bounce
+    const biz = first.filter(r => /Subject: Privacy request: please delete my personal information/.test(r));
+    const A = biz[0], B = biz[1];
+    const ref = r => (r.match(/\[(DB-[A-Z0-9]{5})\]/) || [])[1], dom = r => hdr(r, 'To').replace(/^.*@|>$/g, '');
+    const add = m => { m = Object.assign({ cc: '', attachments: [], date: Date.now() }, m); box.messages.unshift(m); box.byId[m.id] = m; };
+    add({ id: 'w1', from: hdr(A, 'To'), to: 'alex@example.com', subject: 'Automatic reply: ' + hdr(A, 'Subject'), body: 'Thanks for your email. I no longer work here. Please contact privacy@' + dom(A) + ' or Sam on sam.wu@' + dom(A) + '. Do not write to noreply@' + dom(A) + ' or me at home on kim@gmail.com.' });
+    add({ id: 'w2', from: 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>', to: 'alex@example.com', subject: 'Delivery Status Notification (Failure)', body: 'Your message wasn’t delivered to ' + hdr(B, 'To') + ' because the address couldn’t be found.\n\nSubject: ' + hdr(B, 'Subject') });
+    await page.waitForFunction(() => /the person has left\. Send to/.test(document.querySelector('#watchBox').textContent) && document.querySelector('#watchBox').textContent.includes('bounced'), null, { timeout: 45000 });
+    const wb = await page.textContent('#watchBox');
+    check(wb.includes('the person has left. Send to privacy@' + dom(A) + ', copy to sam.wu@' + dom(A)) && !wb.includes('noreply@') && !wb.includes('kim@gmail.com'), 'left: offers the address in the reply, copies only good ones: ' + wb);
+    check(wb.includes('bounced, and the reply gave no other address'), 'bounce noted');
+    check(box.sent.length === first.length, 'nothing is sent until the button is pressed');
+    await page.click('#watchBox button.btn:not(.alt)');
+    await page.waitForFunction(() => /\. Sent/.test(document.querySelector('#watchBox').textContent), null, { timeout: 15000 });
+    const again = box.sent[box.sent.length - 1].raw;
+    check(box.sent.length === first.length + 1 && hdr(again, 'To') === 'privacy@' + dom(A) && hdr(again, 'Cc') === 'sam.wu@' + dom(A) && ref(again) === ref(A), 're-sent to the new address with a copy, same reference');
+    check(/I first sent this request on .* to .*, which turned out to be someone who has since left/.test(again.replace(/=\r?\n/g, '')), 're-send says where it first went and why');
+    check(await page.$eval('#watchBox button.btn:not(.alt)', b => b.disabled), 'cannot be sent twice');
+    check(await page.evaluate(() => __gis.revoked.length) === 0, 'still watching after the re-send');
+    await page.click('#toDone');
+    await page.waitForSelector('#done:not([hidden])');
+    await page.waitForFunction(() => __gis.revoked.length > 0);
+    await page.waitForTimeout(400);
+    check(await page.evaluate(() => __gis.revoked.length) === 1, 'Finish ends the watch and removes access once');
+    check((await page.textContent('#revokeBox')).includes('Gmail access is gone'), 'revoked after the watch');
+    check(errors.length === 0, 'watch console errors: ' + errors.join(' / '));
+    await ctx.close();
+  }
+
   /* ---------- Share No: our address appears nowhere; folder failure asks first ---------- */
   {
     const log = [], box = testBox({ failLabels: true });
@@ -660,6 +710,12 @@ async function storageEmpty(page) {
     check((await sec('They hold nothing on you')).includes('Ticketmoth'), 'nothing held is its own finished group');
     const th = await page.$$eval('#checkGroups article', a => { const r = a.find(x => x.querySelector('h3').textContent === 'Threadhouse Social'); return r ? r.querySelector('textarea').value : ''; });
     check(th.includes('I’m not asking you to delete those early') && th.includes('delete or de-identify what’s left'), 'a legal-retention refusal gets the narrower ask');
+    // sent to a weak address on the first visit: re-sent when the list has their privacy address, otherwise wait
+    const weak = await sec('Sent to the wrong kind of address');
+    check(weak.includes('Carewell Health Cover') && weak.includes('a job or booking site address') && weak.includes('Send the request again to privacy@carewell.example'), 'job-site request finds the business by the name on its To line');
+    check(weak.includes('Saltmarsh Surf Club') && weak.includes('We don’t know their privacy email yet. Our list keeps growing, so check again later.'), 'no better address yet: nothing to send');
+    const cw = await page.$$eval('#checkGroups article', a => { const r = a.find(x => x.querySelector('h3').textContent === 'Carewell Health Cover'); return r ? r.querySelector('textarea').value : ''; });
+    check(/^Hi Carewell Health Cover Careers,\n\nI first sent this request on .* to carewell-careers@smartrecruiters\.com, which turned out to be a job or booking site address/.test(cw), 're-send opens with where it first went: ' + cw.slice(0, 80));
     await page.screenshot({ path: SHOTS + '/09b-check-outcomes.png', fullPage: true });
     await page.fill('#v2Name', 'Alex Nguyen');
     await page.click('#sendAll');
@@ -683,6 +739,9 @@ async function storageEmpty(page) {
     const moved = out.find(o => o.to === 'privacy.officer@boltshed.example');
     check(moved && !moved.threadId && /^Privacy request: .*\[DB-/.test(moved.subject), 'wrong-inbox request sent again to the address they gave');
     check(out.find(o => o.threadId === 'thread-marlowefinch'), 'the yes goes in the same thread');
+    const better = out.find(o => o.to === 'privacy@carewell.example');
+    check(better && !better.threadId && /\[DB-/.test(better.subject), 'weak-address request re-sent to the listed privacy address, same reference');
+    check(!out.some(o => /saltmarsh/.test(o.to)), 'nothing re-sent where no better address is known');
     check(!out.some(o => o.threadId === 'thread-deskdot' || o.threadId === 'thread-ticketmoth'), 'nothing sent for a promise under 30 days or for nothing held');
     check((await page.textContent('#summaryBox2')).includes('Your DeleteBot update'), 'update summary built after access ends');
     check(/Send all \(\d+\)/.test(before), 'send all count: ' + before);
