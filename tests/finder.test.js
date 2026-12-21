@@ -100,21 +100,38 @@ test('never picks a no-reply address and never guesses one', () => {
   assert.equal(F.pickAddress({ addresses: { 'jo@x.com.au': { received: 2, sentTo: 1, replyTo: 0 } } }), 'jo@x.com.au', 'staff only when no shared one');
 });
 
-test('forgotten-business emails: right wording per type, no numbers, asks about copies and outside systems', async () => {
+test('forgotten-business emails: the no-account wording, how we know them, no law named, no numbers', async () => {
   const r = await scan();
   const user = { name: 'Alex Nguyen', email: 'alex@example.com' };
-  for (const [key, word] of [['harbourside-realty.com.au', 'renting a property'], ['clearpath-mortgages.com.au', 'about a loan'], ['brightworks.com.au', 'employment records'], ['talentbridge.com.au', 'about a job']]) {
+  for (const [key, word] of [['harbourside-realty.com.au', 'from a rental application'], ['clearpath-mortgages.com.au', 'from a loan enquiry'], ['brightworks.com.au', 'from when I worked for you'], ['talentbridge.com.au', 'from a job application']]) {
     const s = r.senders[key], jd = F.judge(s, NOW);
-    const body = F.draftForgotten(s, jd, jd.choice === 'skip' ? 'strip' : jd.choice, user);
+    const choice = jd.choice === 'skip' ? 'strip' : jd.choice;
+    const body = F.draftForgotten(s, jd, choice, user);
+    assert.match(body, /^Hi [^\n]+,\n\nYou have my email address, alex@example\.com, from /, key);
+    assert.doesNotMatch(body.split('\n')[0], /privacy team/, key + ': a small business has no privacy team');
     assert.ok(body.includes(word), key + ' wording');
-    assert.ok(body.includes('email inboxes, shared drives'), 'copies in inboxes and drives');
-    assert.ok(/another service/.test(body), 'outside systems');
-    assert.ok(/what you’re keeping, why, and until when/.test(body));
+    assert.match(body, choice === 'strip' ? /Please delete any personal information about me that you no longer need/ : /Please delete all the personal information you hold about me/, key);
+    assert.doesNotMatch(body, /Privacy Principle|EU and UK|OAIC|my account/, key + ': no law named, and no account claimed');
+    assert.match(body, /Please treat this email as my request, even if you usually use a form\./);
+    assert.match(body, /Please confirm in writing within 30 days what you deleted and what you kept\./);
     assert.ok(!/\d{4,}/.test(body.replace(/20\d\d|19\d\d/g, '')), 'no numbers from documents');
     assert.ok(!/breaking the law|illegal|must delete/i.test(body));
+    assert.deepEqual(DB.checkEmail(DB.withTag(body)), [], key + ' passes the checks before sending');
   }
   const rental = F.draftForgotten(r.senders['harbourside-realty.com.au'], F.judge(r.senders['harbourside-realty.com.au'], NOW), 'delete', user);
-  assert.ok(rental.includes('around March 2016') && rental.includes('copies of my ID'));
+  assert.ok(rental.includes('around March 2016') && rental.includes('\n- copies of my ID\n'));
+  const job = F.draftForgotten(r.senders['talentbridge.com.au'], F.judge(r.senders['talentbridge.com.au'], NOW), 'delete', user);
+  assert.match(job, /\n- my CV and cover letters\n- notes, references and test results about me\n- my profile in your candidate system\n/);
+  assert.match(job, /If you sent my CV to employers, please tell me which ones\./);
+});
+
+test('businesses found in the inbox: recruiters, government and education get their own wording', () => {
+  assert.equal(F.segmentFor({ domain: 'rmit.edu.au' }, { type: { kind: 'general' } }), 'gov_edu');
+  assert.equal(F.segmentFor({ domain: 'service.nsw.gov.au' }, {}), 'gov_edu');
+  assert.equal(F.segmentFor({ domain: 'tafensw.edu.au' }, {}), 'gov_edu');
+  assert.equal(F.segmentFor({ domain: 'smartrecruiters.com' }, {}), 'recruitment');
+  assert.equal(F.segmentFor({ domain: 'talentbridge.com.au' }, { type: { kind: 'recruiter' } }), 'recruitment');
+  assert.equal(F.segmentFor({ domain: 'harbourside-realty.com.au' }, { type: { kind: 'rental' } }), '');
 });
 
 test('display names never contain a link or address', () => {

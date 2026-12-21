@@ -303,6 +303,7 @@ dialog::backdrop{background:rgb(17 20 19 / .6)}
 .finishbox{margin-top:24px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
 .finishbox h2{font-size:18px}
 .finishbox .fin{margin-top:12px}
+.rows>.fin{padding:16px 22px;border-top:1px solid var(--line)}.rows>.fin:first-child{border-top:0}.rows>.fin .btn{margin-top:8px}.rows>.fin .preview{margin-top:8px}
 .field{margin:12px 0}
 .field label{display:block;font-weight:700;font-size:14px}
 .field input{width:100%;padding:9px 11px;border:1px solid var(--ink);border-radius:6px;margin-top:4px}
@@ -575,11 +576,12 @@ dialog[open] .provs:last-of-type .prov:nth-child(3){animation-delay:.2s}
 .tickerlabel{font-size:14px;color:var(--dim);margin-bottom:14px}
 .tickerlabel b{color:var(--keep)}
 .tickerview{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
-.track{display:flex;gap:10px;width:max-content;animation:slide 80s linear infinite}
+.track{display:flex;align-items:center;gap:44px;padding-right:44px;width:max-content;animation:slide 80s linear infinite}
 .tickerview:hover .track{animation-play-state:paused}
-.track li{display:flex;align-items:center;gap:9px;flex:none;border:1px solid rgb(255 255 255/.16);background:rgb(255 255 255/.05);border-radius:99px;padding:5px 14px 5px 5px;font-size:14px;font-weight:650;white-space:nowrap}
-.track .mark{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:11px}
-.track .mark.logo{background:#fff;overflow:hidden}
+/* logos alone: one height, a long wordmark shrinks to fit its width */
+.track li{flex:none;display:flex;align-items:center;height:30px}
+.track img{display:block;height:30px;width:auto;max-width:150px;object-fit:contain;user-select:none}
+@media (max-width:600px){.track{gap:34px;padding-right:34px}.track li{height:26px}.track img{height:26px;max-width:130px}}
 
 @media (prefers-reduced-motion:reduce){
   main>section,.pitch>*,.hero h1 mark,.herowrap .sheet,dialog[open] .prov,.ticker,.track,.tip{animation:none}

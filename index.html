@@ -7,19 +7,19 @@
 <meta name="referrer" content="no-referrer">
 <title>Stickybeak</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/styles.css?v=37a1464e">
-<script src="js/config.js?v=c8d1ca80" defer></script>
-<script src="js/lib.js?v=319eee10" defer></script>
-<script src="js/finder.js?v=a3d98ac6" defer></script>
+<link rel="stylesheet" href="css/styles.css?v=6a371862">
+<script src="js/config.js?v=d48adf99" defer></script>
+<script src="js/lib.js?v=b38c6a09" defer></script>
+<script src="js/finder.js?v=afead6d1" defer></script>
 <script src="js/summary.js?v=0cfcdd72" defer></script>
 <script src="js/fakebox.js?v=a129bc12" defer></script>
 <script src="js/gmail.js?v=72fc9241" defer></script>
 <script src="js/outlook.js?v=f5fa8ba1" defer></script>
 <script src="js/mslogin.js?v=d14a47be" defer></script>
-<script src="js/demo.js?v=521b94d3" defer></script>
+<script src="js/demo.js?v=f326b7a2" defer></script>
 <script src="js/service.js?v=2597e766" defer></script>
-<script src="js/app.js?v=abd6b8d7" defer></script>
-<script src="js/visit2.js?v=2374a678" defer></script>
+<script src="js/app.js?v=7b94cb88" defer></script>
+<script src="js/visit2.js?v=fca3d936" defer></script>
 </head>
 <body data-screen="start">
 <p class="demo" id="demoBar" hidden>Demo with made-up people and companies. Gmail isn't connected and nothing gets sent. <a href="./" class="link">Leave the demo</a></p>
@@ -60,7 +60,7 @@
     </div>
     <div class="ticker" id="ticker" hidden>
       <p class="wrap tickerlabel"><b id="tickerCount"></b> companies on our list. We find others too.</p>
-      <div class="tickerview" aria-hidden="true"><ul class="track" id="tickerTrack"></ul></div>
+      <div class="tickerview"><ul class="track" id="tickerTrack" aria-label="Some of the companies on our list"></ul></div>
     </div></div>
     <div class="wrap band">
       <h2 class="sec">Three steps</h2>
@@ -281,13 +281,13 @@
   <div class="field" id="mailAddrField" hidden><label for="mailAddr">Send to</label><input id="mailAddr" type="email" maxlength="120" autocomplete="off"><small id="mailAddrHint">From your emails, so it may be out of date. Change it if you know a better address.</small></div>
   <label class="vh" for="mailText">Email text</label><textarea id="mailText"></textarea>
   <p class="tagprev" id="mailTag"></p>
+  <p class="err" id="mailErr" role="alert"></p>
   <div class="acts"><button class="btn alt" id="mailReset">Undo my changes</button><button class="btn alt" id="mailCancel">Cancel</button><button class="btn" id="mailSave">Save email</button></div>
 </div></dialog>
 
 <dialog id="confirm" aria-labelledby="confTitle"><div class="dlg">
   <h2 id="confTitle"></h2>
   <ul class="sum" id="confSum"></ul>
-  <label class="check"><input type="checkbox" id="tag" checked><span>Add "Sent by me, from my own email, using Stickybeak" to the bottom</span></label>
   <div id="confShare"></div>
   <div id="confExtras">
     <label class="check" id="sumOnRow"><input type="checkbox" id="sumOn" checked><span>Email me a summary<small class="sub">We'll email you a summary. To do that, your company list passes through our system. We don't keep it.</small></span></label>

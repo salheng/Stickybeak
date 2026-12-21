@@ -1,0 +1,443 @@
+# Merge of final2000-companies-2026-12-21.json into the app's list
+
+Made by `tools/merge-list.js`. 1999 companies: 1261 with an address the app will send to, 229 with an address held back, 146 by web form only, 592 with no route the app can use yet.
+
+## Held back: manual check (130)
+
+- Suncorp: privacyaccessrequests@aami.com.au
+- LinkedIn: dpo@linkedin.com
+- TikTok: dpo@tiktok.com
+- Snapchat: dpo@snapchat.com
+- Zara: dataprotection@zara.com
+- Etsy: dpo@etsy.com
+- Epic Games: privacy@support.epicgames.com
+- Lime: dpo@li.me
+- Binance: dpo@binance.com
+- Great Southern Bank: privacy@gsb.com.au
+- QBE: complaints@qbe.com
+- EB Games and Zing: customer.service@ebgames.com.au
+- Truecaller: dpo.eu@truecaller.com
+- Marriott Bonvoy: marriottdpo@marriott.com
+- Pizza Hut Australia: phprivacyofficeraus@pizzahutaustralia.com.au
+- Nine (9Now): deleteaccount.publishing@nine.com.au
+- EA: dpo@ea.com
+- EY (Ernst & Young): global.data.protection@ey.com
+- Orica: privacy@orica.com
+- LiveRamp: dpo@liveramp.com
+- The Guardian (Guardian Australia): data.protection@theguardian.com
+- CNN (Warner Bros. Discovery): wbdprivacy@wbd.com
+- Fandom (incl. GameSpot, Metacritic): dpo@fandom.com
+- GoFundMe: dpo@gofundme.com
+- MetLife: auservices@metlife.com
+- Quizlet: privacy@quizlet.com
+- Turnitin: dpo@turnitin.com
+- Perplexity: support@perplexity.ai
+- Quest Personnel: info@questpersonnel.com.au
+- Chess.com: privacy@chess.com
+- Wotif: apacsar@expediagroup.com
+- Department of Infrastructure, Transport, Regional Development, Communications and the Arts: privacy@infrastructure.gov.au
+- Rockstar Games (GTA, Social Club): deleteaccount@rockstargames.com
+- PEXA: dpo@pexa.com.au
+- ABC (ABC iview, ABC Listen): privacy.abc@abc.net.au
+- myki (Public Transport Victoria): privacy@transport.vic.gov.au
+- Glassdoor: dpo@glassdoor.com
+- Ford (FordPass): foacust1@ford.com
+- Viber (Rakuten): dpo@viber.com
+- Tesla: privacy@tesla.com
+- Pandora: aunzsupport@pandora.net
+- Condé Nast (Vogue, GQ, Wired, The New Yorker): dpo@condenast.com
+- PlayHQ: help@playhq.com
+- Etihad Airways (Etihad Guest): dataprivacy@etihad.ae
+- NRL (NRL Account): privacyofficer@nrl.com.au
+- Best & Less: privacy@bestandless.com.au
+- Nimble: customercare@nimble.com.au
+- Acer: privacy.officer@acer.com
+- Genius: privacy@genius.com
+- Beam Mobility: dpo@ridebeam.com
+- AccuWeather: support@accuweather.com
+- The Weather Company (weather.com): privacy@weather.com
+- Wish: dpo@wish.com
+- Ria Money Transfer (Euronet): dpo@riamoneytransfer.com
+- Xe (Euronet): dpo@xe.com
+- Nextdoor: dpo@nextdoor.com
+- Brainly: privacy@brainly.com
+- New Balance: nbcustomercare@newbalance.com.au
+- Skechers: privacy@accentgr.com.au
+- Converse: privacy@consports.com.au
+- Reach plc (Mirror, Express): dataprotection@reachplc.com
+- Urban Utilities: urbanutilities.information@urbanutilities.com.au
+- Vans: privacy@accentgr.com.au
+- Deputy: privacy@deputy.com
+- Persona: dpo@withpersona.com
+- Bandsintown: dpo@bandsintown.com
+- Cambridge University Press & Assessment (HOTmaths): privacy@cambridge.org
+- Oakley: privacy.oo@oakley.com
+- BuzzFeed: data-privacy@buzzfeed.com
+- Zara Home: dataprotection@zarahome.com
+- Payoneer: dpo@payoneer.com
+- DramaBox (StoryMatrix): feedback@dramabox.com
+- Nu Skin: dpooffice@nuskin.com
+- Now Book It: gdpr@nowbookit.com
+- doTERRA: privacy@doterra.com
+- Paysend: dataprotection@paysend.com
+- Young Living: dpo@youngliving.com
+- Interactive Brokers: dpo@ibkr.com
+- CMC Markets Invest Australia: dpo@cmcmarkets.com
+- DAZN: dpo@dazn.com
+- Oroton: privacy@orotongroup.com
+- Hunter Water: hunterwaterprivacy@hunterwater.com.au
+- Exodus: data@exodus.com
+- Kickstarter: dpo@kickstarter.com
+- Allegis Group (Aston Carter, TEKsystems): apac.privacy@allegisgroup.com
+- Teamtailor: dpo@teamtailor.com
+- Ashley Madison: dpo@ashleymadison.com
+- UKG: privacy@ukg.com
+- Badoo: dpo@badoo.com
+- British Airways (Executive Club): dpo@ba.com
+- Skillshare: help@skillshare.com
+- IDnow: dpo@idnow.io
+- Oxford University Press (Oxford Owl): dsr.requests@oup.com
+- Deezer: dpo@deezer.com
+- Viki (Rakuten): privacy@viki.com
+- Regional Australia Bank (incl. Summerland Bank, merged 1 Jul 2026): privacy@regionalaustraliabank.com.au
+- Zipair: dpo@zipair.net
+- Lichess: gdpr@lichess.org
+- Dun & Bradstreet (incl. Eyeota): eudpo@dnb.com
+- Acxiom: dataprotection@acxiom.com
+- Data Axle: privacyteam@data-axle.com
+- Mandarin Oriental: dataprivacyofficer@mohg.com
+- Nectr: privacy@nectr.com.au
+- Langham Hospitality: dataprotection@langhamhotels.com
+- Webroot (OpenText): dpo@opentext.com
+- Instant Checkmate (PeopleConnect): privacy@instantcheckmate.com
+- YouGov: dataprotection@yougov.com
+- Virgin Voyages: privacy@virginvoyages.com
+- Govee: dpo@govee.com
+- AXS: dpo@axs.com
+- OpenX: dpo@openx.com
+- Zoosk: dataprotectionofficer@zoosk.com
+- TIDAL: dataprotectionofficer@tidal.com
+- Nexon: na_privacy@nexon.com
+- Meltwater: privacy@meltwater.com
+- Volkswagen: privacy@volkswagen.com.au
+- MG Motor (SAIC): privacy@mgmotor.com.au
+- Subaru: privacy.officer@subaru.com.au
+- Dashlane: dpo@dashlane.com
+- Sophos Home: dataprotection@sophos.com
+- Land Rover and Jaguar (JLR): dpoffice@jaguarlandrover.com
+- Porsche: dataprotectionofficer.smartmobility@porsche.com
+- Ko-fi: data@ko-fi.com
+- Capital.com: dpo@capital.com
+- Hily: gdpr@hily.com
+- Nexo: dpo@nexo.com
+- Yale Home (Assa Abloy): privacy.au@assaabloy.com
+- Descript: dpo@descript.com
+- FamilyTreeDNA: deletemydata@familytreedna.com
+- Lebara: privacy@tpgtelecom.com.au
+
+## Held back: no source page (92)
+
+- Woolworths and Everyday Rewards: privacy@woolworths.com.au
+- realestate.com.au: privacyofficer@rea-group.com
+- Dymocks: privacy@dymocks.com.au
+- Adore Beauty: privacy@adorebeauty.com.au
+- Temu: privacy@temu.com
+- McDonald's: privacy@au.mcd.com
+- Anytime Fitness: privacy@anytimefitness.com.au
+- Pet Circle: privacy@petcircle.com.au
+- Sephora: dpo@sephora.sg
+- Mitre 10: privacy@metcash.com
+- OPSM: privacy@opsm.com.au
+- Revolut: dpo@revolut.com
+- Total Tools: onlinesupport@totaltools.com.au
+- Traveloka: privacy@traveloka.com
+- McAfee (incl. TunnelBear): protectprivacy@mcafee.com
+- Toyota (myToyota Connect): privacy@toyota.com.au
+- Newpoint Recruitment: gc@newpointrecruitment.com.au
+- PNB Real Estate: info@pnbrealestate.com.au
+- DNA Recruitment: admin@dnarecruitment.com.au
+- Box: privacy@box.com
+- iSelect: privacy@iselect.com.au
+- Westfield (Scentre Group): privacy@scentregroup.com
+- Canstar (incl. Canstar Blue): privacy@canstar.com.au
+- Direct Connect Australia: info@directconnect.com.au
+- Pharmacy 4 Less: privacy@wesfarmershealth.com.au
+- Drive: privacy@drive.com.au
+- Water Corporation: privacy@watercorporation.com.au
+- mycar Tyre & Auto (formerly Kmart Tyre & Auto): privacy@mycar.com.au
+- Padlet: privacy@padlet.com
+- Kobo (Rakuten): privacy@kobo.com
+- Wine Selectors: privacy@wineselectors.com.au
+- Revolve: privacy@revolve.com
+- Onfido (Entrust): identity-privacyrequests@entrust.com
+- Homely: help@homely.com.au
+- Advantage Pharmacy: privacy@ipagroup.com
+- Foodworks: communications@foodworks.com.au
+- viagogo: privacyrequest@orders.viagogo.com
+- Desmos (Amplify): privacy@desmos.com
+- Ray-Ban: privacyau.rb@ray-ban.com
+- Autopro: privacy@bapcor.com.au
+- The Sun (News Group Newspapers): dataprotection@news.co.uk
+- 4Cyte Pathology: support@4cyte.com.au
+- The Wall Street Journal (Dow Jones): privacypolicy@dowjones.com
+- Centre Com: support@centrecom.com.au
+- Eyecare Plus: admin@eyecareplus.com.au
+- Hola Health: support@hola.health
+- TAFE NSW: privacy@tafensw.edu.au
+- Gamma: privacy@gamma.app
+- RateCity: privacy@canstar.com.au
+- Tiger Brokers: compliance@tigerbrokers.com.au
+- Australian Seniors Insurance Agency (Greenstone, Hollard group): mail@seniors.com.au
+- The Economist: dataprivacy@economist.com
+- Air India (Maharaja Club): data.privacy@airindia.com
+- Air China: dpo@airchina.com
+- Icon Water: talktous@iconwater.com.au
+- Capcom: privacy@capcom.com
+- Sega (incl. Rovio): dpo@sega.co.uk
+- Experience Oz: info@thebigredgroup.com.au
+- China Airlines: dpo@china-airlines.com
+- Bolton Clarke: privacy@boltonclarke.com.au
+- Cebu Pacific: dpo@cebupacificair.com
+- SolarQuotes: support@solarquotes.com.au
+- Aon Assessment (cut-e): gdpr.assessment@aon.com
+- Riskified: privacy@riskified.com
+- Nauru Airlines: privacy@nauruairlines.com.au
+- Ascott (Discover ASR): data.protection@the-ascott.com
+- Four Seasons: privacy.officer@fourseasons.com
+- Dreame: privacy@dreame.tech
+- TruthFinder (PeopleConnect): privacy@truthfinder.com
+- Radaris: customer-service@radaris.com
+- MyLife: membersupport@mylife.com
+- MSC Cruises: dpo@msccruises.com
+- Rabobank Australia: sydney.privacy@rabobank.com
+- Goodstart Early Learning: privacy@goodstart.org.au
+- Oceania Cruises: privacyteam@nclcorp.com
+- Meitu: legal@meitu.com
+- Regent Seven Seas Cruises: privacyteam@nclcorp.com
+- Choosi: customerhelp@choosi.com.au
+- Econnex: privacy@cimet.com.au
+- Uniworld: compliance@ttc.com
+- Mad Paws: service@madpaws.com.au
+- PubMatic: pubmaticprivacy@pubmatic.com
+- Encyclopaedia Britannica: dpo@eb.com
+- thl (Britz, Maui, Mighty): privacy@thlonline.com
+- Newfold Digital (Bluehost, Web.com): privacy@newfold.com
+- University of Newcastle: privacy@newcastle.edu.au
+- Blinkist: privacy@blinkist.com
+- University of Tasmania: legal.office@utas.edu.au
+- Zeekr: zeekranz_privacy@zeekrlife.com
+- GAC: infoau@gac-international.com
+- Toptal: privacy@toptal.com
+- Hoka (Deckers): privacy-compliance@deckers.com
+
+## Held back: wrong purpose (13)
+
+- Kogan: unsubscribe@kogan.com.au
+- Youi: complaints@youi.com
+- Mwave: sales@mwave.com.au
+- Raine & Horne: feedback@corp.rh.com.au
+- 99 Bikes: feedback@99bikes.com.au
+- Aussie Disposals: sales@outdooradventurestores.com.au
+- Dailymotion: feedback@dailymotion.com
+- World Vision Australia: feedback@worldvision.com.au
+- Belle Property: feedback@belleproperty.com
+- Adventure World: feedback@adventureworld.net.au
+- Nutrition Warehouse: sales@nutritionwarehouse.com.au
+- Ryderwear: sales@ryderwear.com.au
+- Solar Choice: sales@solarchoice.net.au
+
+## Address changed for a company already in the app (6)
+
+- ING: privacyaccessrequests.au@ing.com -> customer.advocate.au@ing.com
+- Myer: myer.privacy@myer.com.au -> privacy.accessrequests@myer.com.au
+- Stan: support@stan.com.au -> privacy@stan.com.au
+- Just Group (Smiggle, Peter Alexander, Jay Jays): privacy@myer.com.au -> dataprotection@peteralexander.com.au
+- Headspace: help@headspace.com -> privacy@headspace.com
+- Stake: support@hellostake.com -> privacy@hellostake.com
+
+## Address removed (2)
+
+- Westpac: personalinfo@westpac.com.au removed (research checked and found no deletion address)
+- Budget Direct: privacyquery@autogeneral.com.au removed (research checked and found no deletion address)
+
+## App's own address kept (5)
+
+- BIG W: kept privacy@woolworths.com.au (research could not check)
+- Snapchat: kept dpo@snap.com (research gave dpo@snapchat.com, held: manual check)
+- Great Southern Bank: kept privacydisputes@gsb.com.au (research gave privacy@gsb.com.au, held: manual check)
+- Truecaller: kept rgo.india@truecaller.com (research gave dpo.eu@truecaller.com, held: manual check)
+- Nine (9Now): kept support@9now.zendesk.com (research gave deleteaccount.publishing@nine.com.au, held: manual check)
+
+## Address we confirmed ourselves on 18 Dec, used where the research has none it can use (2)
+
+- EY (Ernst & Young): oceania.rm.dlp@au.ey.com (research gave global.data.protection@ey.com, held: manual check)
+- Torrens University Australia: privacy@torrens.edu.au
+
+## Web form held back: the research could not check the company (56)
+
+- Marriott Bonvoy: https://privacyportal.onetrust.com/webform/0894cd2c-85ba-4d0b-8ec1-e18f3735e0e0/b03c7f1f-4aca-4502-b5eb-d8d883be4c8c
+- EY (Ernst & Young): https://www.ey.com/en_au/functional/forms/form-snippets/contact/marketo-contact-us-form-no-request-type?recipient=us&id=1o4iJRIYKN7T6q2as5mFHZWBipSEvH6fBtpDrEAT%2F2M%3D
+- LiveRamp: https://submit-irm.trustarc.com/services/validation/5cd95301-1855-4698-8929-3b7e5e14750b
+- CNN (Warner Bros. Discovery): https://www.wbdprivacy.com/policycenter/individualrights
+- McAfee (incl. TunnelBear): https://www.mcafee.com/en-us/consumer-support/policy/legal/data-request.html
+- Fandom (incl. GameSpot, Metacritic): https://fandom.zendesk.com/hc/en-us/articles/360041483894
+- GoFundMe: https://preferences.gofundme.com/privacy
+- People Data Labs: https://privacy.peopledatalabs.com/
+- Enterprise (Enterprise, Alamo, National): https://privacyportal.onetrust.com/webform/b7f28d27-6bb9-46d7-a7f4-c89ba7faf08f/11d10d39-31c6-4713-8de9-5ac77a61e2cb
+- Chess.com: https://www.chess.com/my-data
+- Glassdoor: https://help.glassdoor.com/s/privacyrequest?language=en_US
+- Viber (Rakuten): https://vb.me/ContactUs
+- Tesla: https://www.tesla.com/en_au/contactus
+- Pandora: https://privacyportal-eu.onetrust.com/webform/5b3fce82-6fc7-4020-bd7e-147483bee0fa/e154f631-75f5-4f91-8e51-35ac622dfa82
+- Condé Nast (Vogue, GQ, Wired, The New Yorker): https://privacy.condenastdigital.com/
+- Etihad Airways (Etihad Guest): https://privacyportal-eu.onetrust.com/webform/4c16d0fb-7dc8-4366-bf31-a5b690a8f323/2cacd39b-74eb-48f3-b4ca-58a07acf13d2
+- United Airlines (MileagePlus): https://privacy-central.securiti.ai/#/dsr/7d1ffda7-80f8-4e29-9b49-14113bc54f4a
+- NRL (NRL Account): https://www.nrl.com/contact-us/
+- The Weather Company (weather.com): https://weather.com/data-rights
+- Ria Money Transfer (Euronet): https://help.riamoneytransfer.com/hc/en-us/p/ria-forms?form=privacy
+- Vans: https://help.vans.com.au/hc/en-us/requests/new
+- Revolve: https://preferences.revolve.com/privacy
+- FamilySearch: https://submit-irm.trustarc.com/services/validation/b8d6e704-e5b1-42a0-9f86-bbdec35939a1
+- Spendless Shoes: https://www.spendless.com.au/contact
+- Estee Lauder Companies (Clinique, MAC, Jo Malone): https://www.elcompanies.com/en/privacy/consumer-privacy-policy/privacy-request-portal
+- Persona: https://withpersona.com/privacy-portal
+- Coach: https://au.coach.com/contact-us
+- CareerOne: https://careeronehelp.zendesk.com/hc/en-gb/requests/new
+- Kate Spade: https://katespade.com.au/contact-us
+- Bandsintown: https://www.bandsintown.com/privacy_request
+- Trip A Deal: https://www.tripadeal.com.au/support
+- The Wall Street Journal (Dow Jones): https://privacyportal.dowjones.com/
+- Now Book It: https://www.nowbookit.com/opt-out/
+- Hunter Water: https://www.hunterwater.com.au/protecting-your-privacy/personal-and-health-information-access-form
+- The Economist: https://privacyportal-eu.onetrust.com/webform/707e4ae3-b3a8-4f3d-b625-0523fa5f3b2a/208df1c8-4034-4577-9fed-c24c46aa6fbb
+- Allegis Group (Aston Carter, TEKsystems): https://privacyportal.onetrust.com/webform/b30a9c1e-bba2-4172-8e2c-4fe30d877ce1/10855961-5f91-4e67-9bda-79d4094eca2a
+- Sega (incl. Rovio): https://support.sega.com/
+- China Airlines: https://calcfec.china-airlines.com/erpd/index.aspx?lang=zh-TW
+- Ashley Madison: https://www.ashleymadison.com/app/public/contactform.p?contactform=1
+- Badoo: https://support.badoo.com/hc/en-us/requests/new
+- Skillshare: https://preferences.skillshare.com/privacy
+- IDnow: https://user.idnow.io/s/?language=en_US
+- Oxford University Press (Oxford Owl): https://privacyportal-uk.onetrust.com/webform/d1be36e6-cb48-49fc-ade5-d4fbe153b258/100242d4-c721-41aa-9b15-6adf5cff3f0b
+- Deezer: https://support.deezer.com/hc/en-gb/requests/new?ticket_form_id=360000057869
+- Starlux Airlines: https://www.starlux-airlines.com/en-Global/support/cosmile-e-forms/account-deletion
+- Acxiom: https://www.acxiom.com/privacy/your-choices-for-www-acxiom-com/
+- Data Axle: https://www.data-axle.com/privacy-rights-request/
+- Webroot (OpenText): https://privacyportal-de.onetrust.com/webform/b22adc29-a371-4aaa-a82b-043f0024fdb4/74f036d5-7b9a-4b4a-a84e-9d3f4b82d565
+- Radaris: https://radaris.com/data_privacy_center
+- MSC Cruises: https://www.msccruises.com.au/data-subject-request-form
+- Uniworld: https://ttc.com/privacy-policy/data-request-form/
+- Zoosk: https://support.zoosk.com/hc/en-us
+- Dashlane: https://www.dashlane.com/privacy/rights
+- Worldpay: https://privacy.worldpay.com/
+- Ko-fi: https://help.ko-fi.com/hc/en-us/requests/new
+- ubank: https://ubank.com.au/contact-us
+
+## In the app but not in the research (left as they were) (2)
+
+- St.George
+- AAMI
+
+## Sender domain listed under more than one company (86)
+
+- crownresorts.com.au: stays with crown-melbourne, not crown-sydney
+- crownresorts.com.au: stays with crown-melbourne, not crown-perth
+- aami.com.au: stays with aami, not suncorp
+- telstra.com.au: stays with telstra, not boost-mobile
+- superretailgroup.com.au: stays with rebel, not supercheap-auto
+- superretailgroup.com.au: stays with rebel, not bcf
+- amazon.com.au: stays with amazon, not audible
+- nrma.com.au: stays with nrma, not iag
+- experian.com.au: stays with experian-au, not illion
+- apple.com: stays with apple, not apple-tv
+- commbank.com.au: stays with commbank, not commsec
+- bendingspoons.com: stays with evernote, not wetransfer
+- salesforce.com: stays with salesforce, not slack
+- wbd.com: stays with cnn, not hbo-max
+- wbdprivacy.com: stays with cnn, not hbo-max
+- seek.com.au: stays with seek, not gradconnection
+- wotif.com: stays with expedia, not wotif
+- kayak.com: stays with kayak, not hotels-combined
+- equifax.com.au: stays with equifax-au, not national-tenancy-database
+- healius.com.au: stays with laverty-pathology, not qml-pathology
+- amazon.com: stays with amazon, not goodreads
+- healius.com.au: stays with laverty-pathology, not dorevitch-pathology
+- sigmahealthcare.com.au: stays with amcal, not discount-drug-stores
+- healius.com.au: stays with laverty-pathology, not western-diagnostic-pathology
+- roadshow.com.au: stays with village-cinemas, not village-roadshow-theme-parks
+- sussangroup.com.au: stays with sportsgirl, not sussan
+- seven.com.au: stays with seven-west-media, not southern-cross-austereo
+- fox.com: stays with tubi, not fox-news
+- healius.com.au: stays with laverty-pathology, not abbott-pathology
+- accentgr.com.au: stays with accent, not vans
+- jgl.com.au: stays with just-group, not portmans
+- myer.com.au: stays with myer, not portmans
+- take2games.com: stays with rockstar-games, not 2k
+- jgl.com.au: stays with just-group, not dotti
+- myer.com.au: stays with myer, not dotti
+- metcash.com: stays with iga, not cellarbrations
+- pvh.com: stays with tommy-hilfiger, not calvin-klein
+- metcash.com: stays with iga, not thirsty-camel
+- evt.com: stays with event-cinemas, not event-hospitality
+- thehutgroup.com: stays with myprotein, not lookfantastic
+- thehutgroup.com: stays with myprotein, not cult-beauty
+- reapit.com.au: stays with 2apply, not console-cloud
+- take2games.com: stays with rockstar-games, not zynga
+- metcash.com: stays with iga, not home-timber-hardware
+- tpg.com.au: stays with tpg-telecom, not kogan-mobile
+- canstar.com.au: stays with canstar, not ratecity
+- paysafe.com: stays with skrill, not neteller
+- srg.com.au: stays with spotlight, not mountain-designs
+- munrofg.com: stays with diana-ferrari, not williams-shoes
+- healius.com.au: stays with laverty-pathology, not tml-pathology
+- foxtel.com.au: stays with foxtel, not hubbl
+- paramount.com: stays with paramount-plus, not pluto-tv
+- airtasker.com: stays with airtasker, not oneflare
+- vista.com: stays with vistaprint, not 99designs
+- srg.com.au: stays with spotlight, not harris-scarfe
+- coles.com.au: stays with coles, not coles-insurance
+- countryroadgroup.com.au: stays with country-road, not mimco
+- sussangroup.com.au: stays with sportsgirl, not suzanne-grae
+- bendingspoons.com: stays with evernote, not aol
+- petsure.com.au: stays with petsure, not pet-insurance-australia
+- bapcor.com.au: stays with autobarn, not midas-australia
+- 13cabs.com.au: stays with thirteen-cabs, not swan-taxis
+- legal.epsilon.com: stays with epsilon, not lotame
+- etraveligroup.com: stays with gotogate, not mytrip
+- travviagroup.com: stays with apex-car-rentals, not jucy
+- brandcollective.com.au: stays with glue-store, not shoes-sox
+- countryroadgroup.com.au: stays with country-road, not politix
+- petsure.com.au: stays with petsure, not bow-wow-meow
+- 3plearning.com: stays with 3p-learning, not literacy-planet
+- brandcollective.com.au: stays with glue-store, not shoe-warehouse
+- youtube.com: stays with google, not youtube-premium
+- google.com: stays with google, not youtube-premium
+- superretailgroup.com.au: stays with rebel, not super-retail
+- ubank.com.au: stays with nab, not ubank
+- lebara.com.au: stays with tpg-telecom, not lebara
+- tpgtelecom.com.au: stays with tpg-telecom, not lebara
+- felixmobile.com.au: stays with tpg-telecom, not felix
+- udemy.com: stays with coursera, not udemy
+- resolutionlife.com.au: stays with acenda, not resolution-life
+- au.hudson.com: stays with flexhive, not hudson-australia
+- hudson.com: stays with flexhive, not hudson-australia
+- dayforce.com: stays with preceda, not dayforce
+- fadv.com: stays with sterling, not first-advantage
+- musescore.com: stays with ultimate-guitar, not musescore
+- volkswagen.com.au: stays with volkswagen, not cupra
+- rgfstaffing.com.au: stays with chandler-macleod, not rgf-staffing
+
+## Left out: no usable sender domain (13)
+
+- YouTube Premium
+- Super Retail Group (Rebel, Supercheap Auto, BCF, Macpac)
+- ubank
+- Lebara
+- Felix Mobile
+- Udemy
+- Resolution Life
+- Hudson Australia
+- Dayforce
+- First Advantage
+- MuseScore
+- Cupra
+- RGF Staffing (APEJ / Chandler Macleod parent)

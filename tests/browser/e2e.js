@@ -42,6 +42,10 @@ function testBox(opts = {}) {
   const msgs = inbox.messages;
   msgs.push({ id: 'x1', from: 'Evil <x@kmart.com.au>', to: 'alex@example.com', subject: '<img src=x onerror=alert(1)>', date: NOW - 2 * DAY, body: '', attachments: [] });
   msgs.push({ id: 'x2', from: '<script>alert(1)</script> <hi@weird-shop.com.au>', to: 'alex@example.com', subject: 'News', date: NOW - 2 * DAY, unsub: true, body: '', attachments: [] });
+  // Companies we can't email (phone only, post only), and one far down the list that only the full scan finds.
+  [['Westpac <statements@westpac.com.au>', 'Your statement is ready'], ['Budget Direct <policy@budgetdirect.com.au>', 'Your policy documents'], ['Grindr <hello@grindr.com>', 'Welcome to Grindr']].forEach((m, i) => {
+    for (let k = 0; k < 2; k++) msgs.push({ id: 'far' + i + k, from: m[0], to: 'alex@example.com', subject: m[1], date: NOW - (40 + i + k) * DAY, body: '', attachments: [] });
+  });
   return new FakeBox(msgs, { email: 'alex@example.com', failLabels: !!opts.failLabels });
 }
 function counted(box) { return box.messages.filter(m => !m.draft && !m.chat).length; }
@@ -118,8 +122,8 @@ async function storageEmpty(page) {
     // read and edit the email
     await page.click('.row[data-id="perkpile"] .link');
     const body = await page.inputValue('#mailText');
-    check(body.startsWith('Hi PerkPile Rewards privacy team,') && body.includes('Please close my account with PerkPile Rewards'), 'email draft matches choice');
-    check((await page.textContent('#mailTag')).includes('Sent by me, from my own email, using Stickybeak.'), 'tag line shown in preview');
+    check(body.startsWith('Hi PerkPile Rewards privacy team,') && body.includes('Please close my account and delete all the personal information you hold about me') && body.includes('Australian Privacy Principle 11.2') && !body.includes('sent with Stickybeak'), 'email draft matches choice');
+    check((await page.textContent('#mailTag')).includes('Always added as the last line: This request was sent with Stickybeak.'), 'Stickybeak line shown under the email');
     await page.fill('#mailText', body + '\nEDITED');
     await page.click('#mailSave');
     // Use our picks puts every company back to our suggestion
@@ -132,7 +136,7 @@ async function storageEmpty(page) {
     check((await page.textContent('#confTitle')).startsWith('Send '), 'confirm title');
     check(await page.$$eval('input[name=checkin]:checked', a => a.length) === 0, 'check-in: nothing pre-selected');
     check(await page.isChecked('#sumOn'), 'summary on by default');
-    await page.uncheck('#tag');
+    check(await page.$('#tag') === null && !(await page.textContent('#confirm')).includes('to the bottom'), 'no tick box to turn the Stickybeak line off');
     await page.check('input[name=checkin][value=no]');
     await page.click('#confSend');
     check(await page.isVisible('#confirm') && (await page.textContent('#confErr')).includes('Help make Stickybeak better'), 'share answer required before sending');
@@ -146,10 +150,10 @@ async function storageEmpty(page) {
     await page.waitForSelector('#send:not([hidden])');
     await page.waitForFunction(() => !document.querySelector('#toDone').disabled, null, { timeout: 20000 });
     const pre = await page.$eval('#slist [data-company="perkpile"] pre', p => p.textContent);
-    check(!pre.includes('using Stickybeak'), 'tag off respected');
+    check(/\nEDITED\n\nThis request was sent with Stickybeak\.\s*$/.test(pre) && pre.split('sent with Stickybeak').length === 2, 'Stickybeak line is the last line, once, after the person\u2019s edit');
     check(/Subject: Privacy request: .* \[DB-[2-9A-HJKMNP-Z]{5}\]/.test(pre), 'subject has a DB reference');
     check(pre.includes('Reply-To: alex.nguyen+stickybeak@example.com, replies@stickybeak.example'), 'share yes: both Reply-To addresses');
-    check(pre.includes('Email on the account: alex.nguyen@example.com') && pre.includes('please ask for it all in one reply'), 'stronger first email');
+    check(pre.includes('I\'m writing from the email address on my account, alex.nguyen@example.com.') && pre.includes('Please treat this email as my request, even if you usually use a form.') && pre.includes('Please confirm in writing within 30 days') && pre.includes('please ask in one reply'), 'new first email');
     const statuses = await page.$$eval('#slist .status', a => a.map(x => x.textContent));
     check(statuses.length > 5 && statuses.every(s => s === 'Sent'), 'all demo statuses sent: ' + statuses.join(','));
     check(await page.$eval('#slist', s => s.textContent.includes('Formfold Tickets') && s.textContent.includes('Open their web form')), 'web form company listed separately');
@@ -184,11 +188,17 @@ async function storageEmpty(page) {
     await via(page, '#manual');
     await page.waitForSelector('#pick:not([hidden])');
     const total = await page.$$eval('#plist .row', a => a.length);
-    check(total >= 40, 'picker lists companies: ' + total);
+    check(total === 150 && (await page.textContent('#pCount')).includes('1,999 companies on our list. Showing the first 150: search by name to find the rest.'), 'picker shows the top of the long list: ' + total);
     await page.waitForFunction(() => document.querySelectorAll('#plist .mark.logo img').length > 0);
     const marks = await page.$$eval('#plist .row', rows => rows.map(r => ({ id: r.dataset.id, logo: !!r.querySelector('.mark.logo img'), ok: !!r.querySelector('.mark.logo img') && r.querySelector('.mark.logo img').naturalWidth > 0 })));
     check(marks.filter(m => m.logo).length >= 130 && marks.every(m => !m.logo || m.ok), 'picker shows company logos: ' + marks.filter(m => m.logo).length);
-    check(marks.some(m => !m.logo) && (await page.$$eval('#plist .mark:not(.logo)', a => a.every(x => /^[A-Z0-9&]{1,2}$/.test(x.textContent)))), 'companies with no logo show initials');
+    check(!requests.some(u => /logos-more/.test(u)), 'the second logo file is not fetched until one of its logos is needed');
+    await page.fill('#pSearch', 'linktree');
+    await page.waitForFunction(() => document.querySelector('.row[data-id="linktree"] .mark.logo img'), null, { timeout: 8000 }).catch(() => {});
+    check(await page.$eval('.row[data-id="linktree"]', r => { const i = r.querySelector('.mark.logo img'); return !!i && i.naturalWidth > 0; }) && requests.filter(u => /logos-more/.test(u)).length === 1, 'a logo from the second file arrives and replaces the initials, in one fetch');
+    await page.fill('#pSearch', 'catch');
+    check(await page.$eval('.row[data-id="catch"] .mark', x => !x.classList.contains('logo') && /^[A-Z0-9&]{1,2}$/.test(x.textContent)), 'companies with no logo show initials');
+    await page.fill('#pSearch', '');
     await page.click('#pickNext');
     check((await page.textContent('#pickSub')).includes('name'), 'asks for name first');
     await page.fill('#pName', 'Alex Nguyen');
@@ -200,21 +210,25 @@ async function storageEmpty(page) {
     await page.fill('#m-kmart', 'KM 9988');
     await page.fill('#pSearch', 'uber');
     await page.check('#p-uber');
-    await page.fill('#pSearch', 'commbank');
-    check(await page.$eval('#p-commbank', i => i.disabled), 'no-contact company cannot be picked');
+    await page.fill('#pSearch', 'westpac');
+    check(await page.$eval('#p-westpac', i => i.disabled), 'no-contact company cannot be picked');
+    await page.fill('#pSearch', 'kogan');
+    check(await page.$eval('#p-kogan', i => i.disabled), 'a company whose only address was held back (an unsubscribe address) cannot be picked');
+    await page.fill('#pSearch', 'grindr');
+    check(await page.$eval('#p-grindr', i => !i.disabled), 'a company past the first 150 is found by searching');
     await page.screenshot({ path: SHOTS + '/5-pick-phone.png', fullPage: true });
     await page.click('#pickNext');
     await page.waitForSelector('#review:not([hidden])');
     await page.screenshot({ path: SHOTS + '/6-review-phone.png', fullPage: true });
     await page.click('.row[data-id="kmart"] .link');
     const body = await page.inputValue('#mailText');
-    check(body.includes('Email on the account: alex@example.com\nMember number: KM 9988') && !/\[DB-/.test(body), 'manual email uses typed member number, no reference');
+    check(body.includes('on my account, alex@example.com. My member number is KM 9988.') && !/\[DB-/.test(body), 'manual email uses typed member number, no reference');
     await page.click('#mailCancel');
     await page.click('#toConfirm');
     await page.click('#confSend');
     await page.waitForSelector('#send:not([hidden])');
     const href = await page.getAttribute('#slist a.btn[href^="mailto:"]', 'href');
-    check(href.startsWith('mailto:kmartprivacyofficer@kmart.com.au?subject=') && decodeURIComponent(href).includes(' using Stickybeak.'), 'mailto has address, subject and tag line');
+    check(href.startsWith('mailto:kmartprivacyofficer@kmart.com.au?subject=') && decodeURIComponent(href).endsWith('\n\nThis request was sent with Stickybeak.'), 'mailto has address, subject and the Stickybeak line');
     const formHref = await page.getAttribute('#slist a:has-text("Open their web form")', 'href');
     check(formHref.startsWith('https://help.uber.com/'), 'uber goes to its web form');
     await page.click('#slist button:has-text("Copy text")');
@@ -262,7 +276,7 @@ async function storageEmpty(page) {
     check((await page.textContent('#liveSub')) === 'All ' + total.toLocaleString('en-AU') + ' emails checked', 'every email accounted for: ' + await page.textContent('#liveSub') + ' vs ' + total);
     check((await page.textContent('#liveWord')).endsWith('found'), 'counter no longer says "so far"');
     const stats = await page.$eval('#scanStats pre', p => p.textContent);
-    check(stats.includes('Emails accounted for: ' + total + ' (complete)') && /Step 1, our 305 companies: \d+ s/.test(stats) && stats.includes('Searches that missed the email that led to them: 0'), 'scan details panel: ' + stats.split('\n').slice(0, 3).join(' | '));
+    check(stats.includes('Emails accounted for: ' + total + ' (complete)') && /Step 1, our 300 companies: \d+ s/.test(stats) && stats.includes('Searches that missed the email that led to them: 0'), 'scan details panel: ' + stats.split('\n').slice(0, 3).join(' | '));
     check(!/harbourside|kmart|coles|alex@/i.test(stats), 'scan details name no one');
     const tiles = await page.$$eval('#grid .nm', a => a.map(x => x.textContent));
     check(!tiles.some(t => /Sam|Priya|Joe/.test(t)), 'no tiles for people or not-sure senders: ' + tiles.join(','));
@@ -277,6 +291,12 @@ async function storageEmpty(page) {
     check(await page.isVisible('#disconnect'), 'disconnect visible while connected');
     const ids = await page.$$eval('#groups .row', a => a.map(r => r.dataset.id));
     check(['kmart', 'coles', 'telstra'].every(i => ids.includes(i)), 'list companies found: ' + ids.join(','));
+    check(ids.includes('grindr'), 'a company far down the list (past the quick first step) is found by the full scan');
+    const selfSec = await page.$eval('#groups', g => { const s = [...g.querySelectorAll('section')].find(x => /^Finish th/.test(x.querySelector('h2').textContent)); return s ? s.textContent : ''; });
+    check(selfSec.includes('Westpac takes privacy requests by phone.') && selfSec.includes('132 032') && selfSec.includes('Budget Direct takes privacy requests by post.') && selfSec.includes('PO Box 342'), 'phone-only and post-only companies are shown under Finish these yourself: ' + selfSec.slice(0, 120));
+    check(selfSec.includes('To the Privacy Officer, Budget Direct') && selfSec.includes('alex@example.com') && !/privacyquery@|Not for requests/.test(selfSec), 'the letter is ready to copy, and no address we chose not to use is shown');
+    check(!ids.includes('westpac') && !ids.includes('budget-direct'), 'nothing can be sent to them from here');
+    await page.locator('#groups section', { hasText: 'Finish these yourself' }).first().screenshot({ path: SHOTS + '/2b-finish-yourself.png' }).catch(() => {});
     check(await page.$eval(row('kmart') + ' .hold', d => d.textContent.includes('KM 1234 5678')), 'member number from body');
     check(await page.$eval(row('telstra') + ' .hold', d => !/4111/.test(d.textContent)), 'card number not shown as member number');
     // Done item 9 and 10: the planted businesses and their defaults.
@@ -568,7 +588,7 @@ async function storageEmpty(page) {
     await page.waitForFunction(() => /\. Sent/.test(document.querySelector('#watchBox').textContent), null, { timeout: 15000 });
     const again = box.sent[box.sent.length - 1].raw;
     check(box.sent.length === first.length + 1 && hdr(again, 'To') === 'privacy@' + dom(A) && hdr(again, 'Cc') === 'sam.wu@' + dom(A) && ref(again) === ref(A), 're-sent to the new address with a copy, same reference');
-    check(/I first sent this request on .* to .*, which turned out to be someone who has since left/.test(again.replace(/=\r?\n/g, '')), 're-send says where it first went and why');
+    check(/On \d+ \w+ \d{4} I sent a privacy request \(DB-[^)]+\) to \S+\. The reply said that person has left\. So I'm sending it to you as /.test(again.replace(/=\r?\n/g, '')) && again.replace(/=\r?\n/g, '').trim().endsWith('This request was sent with Stickybeak.') && again.split('sent with Stickybeak').length === 2, 're-send says where it first went and why, and ends with the Stickybeak line once');
     check(await page.$eval('#watchBox button.btn:not(.alt)', b => b.disabled), 'cannot be sent twice');
     check(await page.evaluate(() => __gis.revoked.length) === 0, 'still watching after the re-send');
     await page.click('#toDone');
@@ -677,12 +697,12 @@ async function storageEmpty(page) {
     check((await sec('Not sure: you tell us')).includes('Slice Parade'), 'unclear reply asks the person');
     check((await sec('No reply yet')).includes('Skyhop') && (await sec('No reply yet')).includes('confirmed they got it'), 'auto-reply counts as received, still waiting');
     check((await sec('They said no')).includes('OAIC'), 'OAIC explained after 30 days');
-    check((await sec('No reply yet')).includes('only been 3 days'), 'no chase before 7 days');
+    check((await sec('No reply yet')).includes('only been 3 days'), 'no chase before 30 days');
     check((await sec('Not sent last time')).includes('Ironyard Gym') && !(await sec('Not sent last time')).includes('failed-'), 'failed request from the summary shown, no made-up reference');
     check((await sec('Didn’t arrive')).includes('Harbourview Realty') && (await sec('Didn’t arrive')).includes('came back undelivered'), 'bounce found by reference');
     const stepFollow = await page.$eval('#checkGroups [data-ref] textarea[id^="fu-"]', () => '').catch(() => '');
     const stepText = await page.$$eval('#checkGroups article', a => { const r = a.find(x => x.querySelector('h3').textContent === 'Stepstone Recruitment'); return r ? r.querySelector('textarea').value : ''; });
-    check(stepText.startsWith('Hi Stepstone Recruitment,\n') && stepText.includes('same email address we used before'), 'forgotten business gets its own follow-up wording');
+    check(stepText.startsWith('Hi Stepstone Recruitment,\n') && stepText.includes('the email address I used with you') && !/Privacy Principle|OAIC/.test(stepText), 'forgotten business gets its own follow-up wording');
     // bounce: change the address and send the request again
     const hvRow = await page.$('xpath=//article[.//h3[text()="Harbourview Realty"]]');
     const addr = await hvRow.$('input[type=email]');
@@ -710,13 +730,14 @@ async function storageEmpty(page) {
     check((await sec('They said they will')).includes('Desk & Dot') && (await sec('They said they will')).includes('come back and we’ll ask them to'), 'a promise waits 30 days before asking for confirmation');
     check((await sec('They hold nothing on you')).includes('Ticketmoth'), 'nothing held is its own finished group');
     const th = await page.$$eval('#checkGroups article', a => { const r = a.find(x => x.querySelector('h3').textContent === 'Threadhouse Social'); return r ? r.querySelector('textarea').value : ''; });
-    check(th.includes('I’m not asking you to delete those early') && th.includes('delete or de-identify what’s left'), 'a legal-retention refusal gets the narrower ask');
+    check(th.includes('- which law, and which section, requires you to keep it') && th.includes('my next step is a complaint to the Office of the Australian Information Commissioner (OAIC).') && !th.includes('sent with Stickybeak'), 'a legal-retention refusal gets F4, with the OAIC line for an Australian company');
+    check((await page.textContent('#checkGroups')).split('Always added as the last line: This request was sent with Stickybeak.').length > 3, 'each follow-up shows the Stickybeak line under it');
     // sent to a weak address on the first visit: re-sent when the list has their privacy address, otherwise wait
     const weak = await sec('Sent to the wrong kind of address');
     check(weak.includes('Carewell Health Cover') && weak.includes('a job or booking site address') && weak.includes('Send the request again to privacy@carewell.example'), 'job-site request finds the business by the name on its To line');
     check(weak.includes('Saltmarsh Surf Club') && weak.includes('We don’t know their privacy email yet. Our list keeps growing, so check again later.'), 'no better address yet: nothing to send');
     const cw = await page.$$eval('#checkGroups article', a => { const r = a.find(x => x.querySelector('h3').textContent === 'Carewell Health Cover'); return r ? r.querySelector('textarea').value : ''; });
-    check(/^Hi Carewell Health Cover Careers,\n\nI first sent this request on .* to carewell-careers@smartrecruiters\.com, which turned out to be a job or booking site address/.test(cw), 're-send opens with where it first went: ' + cw.slice(0, 80));
+    check(/^Hi Carewell Health Cover Careers,\n\nOn .* I sent a privacy request \(DB-[^)]+\) to carewell-careers@smartrecruiters\.com\. That turned out to be a job or booking site address\./.test(cw), 're-send opens with where it first went: ' + cw.slice(0, 80));
     await page.screenshot({ path: SHOTS + '/09b-check-outcomes.png', fullPage: true });
     await page.fill('#v2Name', 'Alex Nguyen');
     await page.click('#sendAll');
@@ -727,14 +748,15 @@ async function storageEmpty(page) {
     await page.waitForSelector('#checkDone:not([hidden])', { timeout: 20000 });
     const out = await page.evaluate(() => DBApp.state().gmail.box.sent.map(m => {
       const raw = m.raw;
-      return { threadId: m.threadId, to: (raw.match(/^To: (.*)$/m) || [])[1], subject: (raw.match(/^Subject: (.*)$/m) || [])[1], inReplyTo: (raw.match(/^In-Reply-To: (.*)$/m) || [])[1], refs: (raw.match(/^References: (.*)$/m) || [])[1], replyTo: (raw.match(/^Reply-To: (.*)$/m) || [])[1] };
+      return { threadId: m.threadId, line: raw.replace(/=\r?\n/g, '').trim().endsWith('\nThis request was sent with Stickybeak.') && raw.split('sent with Stickybeak').length === 2, to: (raw.match(/^To: (.*)$/m) || [])[1], subject: (raw.match(/^Subject: (.*)$/m) || [])[1], inReplyTo: (raw.match(/^In-Reply-To: (.*)$/m) || [])[1], refs: (raw.match(/^References: (.*)$/m) || [])[1], replyTo: (raw.match(/^Reply-To: (.*)$/m) || [])[1] };
     }));
     const hv = out.find(o => o.threadId === 'thread-harvestlane');
     check(hv && hv.inReplyTo === '<reply-harvestlane@harvestlane.example>' && hv.refs.includes('@mail.gmail.example>') && /^Re: /.test(hv.subject), 'follow-up in the same thread with threading headers');
     check(out.find(o => o.threadId === 'thread-sliceparade'), 'unclear reply answered in the original request thread');
     check(new Set(out.map(o => o.threadId || o.to)).size === out.length, 'one follow-up per company: ' + out.map(o => o.threadId).join(','));
     check(out.every(o => o.replyTo === 'alex.nguyen+stickybeak@example.com'), 'follow-ups: Reply-To is +stickybeak only (share no)');
-    check(!out.some(o => o.threadId === 'thread-voltcave'), 'no chase-up before 7 days');
+    check(!out.some(o => o.threadId === 'thread-voltcave'), 'no chase-up before 30 days');
+    check(out.length > 4 && out.every(o => o.line), 'every follow-up and resend ends with the Stickybeak line, once');
     const resent = out.find(o => o.to === 'info@harbourview-realty.example');
     check(resent && !resent.threadId && !resent.inReplyTo && /^Privacy request: please delete my personal information \[DB-/.test(resent.subject), 'bounced request sent again, new address, original subject');
     const moved = out.find(o => o.to === 'privacy.officer@boltshed.example');

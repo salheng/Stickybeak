@@ -771,49 +771,31 @@
     if (y1 === y2) return 'around ' + monthYear(s.first);
     return 'between ' + y1 + ' and ' + y2;
   }
-  function listWords(items) {
-    items = items.map(function (x) { return x.charAt(0).toLowerCase() + x.slice(1); });
-    if (items.length <= 1) return items.join('');
-    return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
-  }
-  var DOC_WORDS = { 'ID copies': 'copies of my ID', 'Payslips': 'payslips', 'Bank statements': 'bank statements', 'References': 'references',
-    'Resume': 'my resume', 'Rental ledger': 'rental ledgers', 'Visa details': 'visa documents', 'Police check': 'police checks',
-    'Tax returns': 'tax returns', 'Passport details': 'passport details', 'Card details': 'saved card details', 'Selfie or photo': 'photos of me' };
-
+  // The words for each document are in data/templates.json (first.docItems).
   function docsPhrase(docs) {
-    var words = docs.map(function (d) { return DOC_WORDS[d.label] || d.label.toLowerCase(); });
-    return words.filter(function (w, i) { return words.indexOf(w) === i; }).slice(0, 6);
+    var words = DB.templates().first.docItems;
+    var out = docs.map(function (d) { return Object.prototype.hasOwnProperty.call(words, d.label) ? words[d.label] : 'my ' + d.label.toLowerCase(); });
+    return out.filter(function (w, i) { return out.indexOf(w) === i; }).slice(0, 6);
   }
 
+  // Which wording a business found in the inbox gets: recruiters and hiring systems, government and education, or the standard email.
+  function segmentFor(s, judged) {
+    var d = String((s && s.domain) || '').toLowerCase();
+    if (/(^|\.)(gov|edu)\.au$/.test(d) || /(^|[.-])tafe/.test(d)) return 'gov_edu';
+    if ((judged && judged.type && judged.type.kind === 'recruiter') || isPlatform(d)) return 'recruitment';
+    return '';
+  }
+
+  // The first email to a business that isn't on our list. No law is named: a small business may not be covered.
   // kind: rental | broker | employer | recruiter | general. choice: delete | strip.
   function draftForgotten(s, judged, choice, user, opts) {
     opts = opts || {};
-    var name = DB.cleanHeader(user.name) || '[Your name]', email = DB.cleanHeader(user.email) || '[your email address]';
-    var biz = opts.name || displayName(s);
-    var when = period(s);
-    var kind = (judged.type && judged.type.kind) || 'general';
-    var docs = docsPhrase(judged.docs || []);
-    var docsLine = docs.length ? listWords(docs) : 'any documents I gave you';
-    var intro = {
-      rental: 'I contacted you ' + when + ' about renting a property, using this email address, ' + email + '. As part of that, you may have received documents from me, such as ' + docsLine + '.',
-      broker: 'I contacted you ' + when + ' about a loan, using this email address, ' + email + '. As part of that, you may have received documents from me, such as ' + docsLine + '.',
-      employer: 'I worked for you ' + when + ', and we emailed using this address, ' + email + '. You may still hold records about me, such as ' + docsLine + '.',
-      recruiter: 'I contacted you ' + when + ' about a job, using this email address, ' + email + '. As part of that, you may have received documents from me, such as ' + docsLine + '.',
-      general: 'We dealt with each other ' + when + ', using this email address, ' + email + '. You may hold personal information about me' + (docs.length ? ', such as ' + docsLine : '') + '.'
-    }[kind];
-    var ask = choice === 'strip' ?
-      'Please delete any of my personal information you no longer need' + (docs.length ? ', including ' + docsLine : '') + '.' :
-      'Please delete all of my personal information' + (docs.length ? ', including ' + docsLine : '') + '.';
-    var keep = kind === 'employer' ?
-      'I understand you may need to keep some employment records for a set time. If so, please tell me what you\u2019re keeping, why, and until when, and delete the rest.' :
-      'If you need to keep anything for a set time, please tell me what you\u2019re keeping, why, and until when, and delete the rest.';
-    return 'Hi ' + biz + ',\n\n' + intro + '\n\n' + ask +
-      ' This includes copies in email inboxes, shared drives and any files saved on computers.' +
-      '\n\nIf you used another service to handle my details, such as an application, payroll or customer system, please ask them to delete my details too.' +
-      '\n\n' + keep +
-      '\n\nIf you have any questions, please ask them all in one reply. If this isn\u2019t enough to find my details, please tell me what you need.' +
-      '\n\nWhen it\u2019s done, please confirm what you deleted.' +
-      '\n\nThanks,\n' + name;
+    return DB.firstEmail({
+      company: null, name: opts.name || displayName(s), segment: segmentFor(s, judged), region: 'other', user: user,
+      mode: choice === 'strip' ? 'noAccountStrip' : 'noAccount',
+      how: (judged.type && judged.type.kind) || 'general', when: period(s),
+      items: docsPhrase(judged.docs || [])
+    });
   }
 
   /* ---------- Breach notes ---------- */
@@ -891,7 +873,7 @@
     SHARED: SHARED, isShared: isShared, parseList: parseList, senderKey: senderKey, partyKeys: partyKeys, queryFor: queryFor, hostsOf: hostsOf, isBulk: isBulk,
     isNoReply: isNoReply, isRole: isRole, docsIn: docsIn, addRecord: addRecord, displayName: displayName, nameFromDomain: nameFromDomain,
     TYPES: TYPES, TYPE_BY_ID: TYPE_BY_ID, typeOf: typeOf, statusOf: statusOf, personLike: personLike, judge: judge,
-    evidence: evidence, findLine: findLine, pickAddress: pickAddress, contactFor: contactFor, addressIssue: addressIssue, isPlatform: isPlatform, ccAddresses: ccAddresses, fallbackAddress: fallbackAddress, companyByName: companyByName, readInstantReply: readInstantReply, ISSUE_WORDS: ISSUE_WORDS, redirectFor: redirectFor, orgDomain: orgDomain, duplicates: duplicates, isMachine: isMachine, platformOf: platformOf, isMailHost: isMailHost, isPrivacyAddress: isPrivacyAddress, draftForgotten: draftForgotten, period: period,
+    evidence: evidence, findLine: findLine, pickAddress: pickAddress, contactFor: contactFor, addressIssue: addressIssue, isPlatform: isPlatform, ccAddresses: ccAddresses, fallbackAddress: fallbackAddress, companyByName: companyByName, readInstantReply: readInstantReply, ISSUE_WORDS: ISSUE_WORDS, redirectFor: redirectFor, orgDomain: orgDomain, duplicates: duplicates, isMachine: isMachine, platformOf: platformOf, isMailHost: isMailHost, isPrivacyAddress: isPrivacyAddress, draftForgotten: draftForgotten, segmentFor: segmentFor, period: period,
     breachIndex: breachIndex, breachFor: breachFor, tile: tile, SIGNALS: SIGNALS, STATE_REASON: STATE_REASON
   };
 });

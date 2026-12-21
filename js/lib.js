@@ -387,13 +387,73 @@
 
   /* ---------- Email drafts ---------- */
 
-  var ASK_TEXT = {
-    'Name': 'name', 'Email': 'email address', 'Phone': 'phone number', 'Address': 'addresses (including old ones)',
-    'Saved card': 'saved payment cards', 'Marketing profile': 'marketing profile',
-    'Member number': 'membership record'
-  };
+  /*
+   * Every word of every email is in data/templates.json, so wording can change without touching this file.
+   * The browser loads it and calls setTemplates; Node (the tests) reads it straight from the file.
+   * For any part, a company's own template wins, then its segment, then the standard wording.
+   */
+  var T = null;
+  function setTemplates(t) {
+    if (!t || !t.line || !t.first || !t.followUps || !t.limits) throw new Error('Email wording is missing or incomplete');
+    T = t;
+  }
+  function tpl() { if (!T) throw new Error('Email wording is not loaded'); return T; }
+  if (typeof module === 'object' && module.exports && typeof require === 'function') {
+    try { setTemplates(require('../data/templates.json')); } catch (e) { /* set by the caller instead */ }
+  }
+  function tagLine() { return tpl().line; }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
 
-  var TAG_LINE = 'Sent by me, from my own email, using Stickybeak.';
+  // 'AU' and 'Global' are companies on our list. Anything else gets no law named.
+  function regionOf(company) {
+    var r = company && !company.synthetic ? String(company.region || '').toLowerCase() : '';
+    return r === 'au' ? 'AU' : r === 'global' ? 'Global' : 'other';
+  }
+  var REGIONS = ['AU', 'Global', 'other'];
+  function isRegionMap(v) {
+    return !!v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && Object.keys(v).every(function (k) { return REGIONS.indexOf(k) !== -1; });
+  }
+  // The places to look for a part, most specific first: the company's template, its type within the segment, the segment.
+  function levels(company, segment) {
+    var t = tpl(), out = [];
+    var id = company && company.template;
+    if (id && own(t.companies, id)) out.push(t.companies[id]);
+    var seg = segment || (company && company.segment) || '';
+    if (seg && own(t.segments, seg)) {
+      var s = t.segments[seg], type = String((company && company.type) || '').toLowerCase();
+      if (own(s.byType, type)) out.push(s.byType[type]);
+      out.push(s);
+    }
+    return out;
+  }
+  // group: 'first' or 'followUps'. sub: the follow-up id. A text split by region with this region left out falls through.
+  function part(lv, group, sub, key, region) {
+    var t = tpl();
+    var all = lv.map(function (L) { return group === 'first' ? L.first : L.followUps && L.followUps[sub]; })
+      .concat([group === 'first' ? t.first : t.followUps[sub]]);
+    for (var i = 0; i < all.length; i++) {
+      if (!own(all[i], key)) continue;
+      var v = all[i][key];
+      if (!isRegionMap(v)) return v;
+      if (own(v, region)) return v[region];
+    }
+    return '';
+  }
+  // Who the email greets: "Meta (Facebook, Instagram, WhatsApp)" is "Meta".
+  function greetName(name) { return cleanHeader(name).replace(/\s*\([^()]*\)\s*$/, '').trim() || cleanHeader(name); }
+  // Fills {fields}. [[A piece in double brackets]] is dropped when a field inside it is empty.
+  // One pass over the wording, so nothing a person typed is ever read as a field.
+  function fill(text, vars) {
+    var val = function (k) { return own(vars, k) && vars[k] != null ? String(vars[k]) : ''; };
+    return String(text == null ? '' : text).replace(/\[\[([\s\S]*?)\]\]|\{([A-Za-z]+)\}/g, function (m, piece, key) {
+      if (key) return val(key) || m;
+      var ok = true;
+      var out = piece.replace(/\{([A-Za-z]+)\}/g, function (m2, k) { if (!val(k)) ok = false; return val(k); });
+      return ok ? out : '';
+    });
+  }
+  function paras(list) { return list.map(function (x) { return String(x || '').trim(); }).filter(Boolean).join('\n\n'); }
+  function wordCount(text) { return (String(text || '').match(/\S*[A-Za-z0-9]\S*/g) || []).length; }
 
   function subjectFor(choice, guest, ref, noAccount) {
     var s = choice === 'strip' ? 'Privacy request: please delete personal information you no longer need' :
@@ -413,85 +473,157 @@
   }
 
   /*
-   * Builds the email body. Never includes card numbers, passwords, ID numbers or a date of birth:
-   * the only values used are the person's name, email and a membership number we found or they typed.
+   * A bank, insurer, super fund, health or betting company is only asked to close the account when the person
+   * has ticked that they've closed it or want it closed. Without the tick, "Delete everything" asks for
+   * marketing data and old details only, and goes out under the "no longer need" subject.
    */
-  function draft(company, facts, choice, user, opts) {
-    opts = opts || {};
-    var name = cleanHeader(user.name) || '[Your name]';
-    var email = cleanHeader(user.email) || '[your email address]';
-    var memberFact = facts.filter(function (x) { return x.label === 'Member number' && x.value; })[0];
-    var member = cleanHeader(opts.member || (memberFact && memberFact.value) || '');
-    var pb = (company && company.playbook) || {};
-    // The brand is named in the request because some companies share a privacy mailbox (BIG W and Woolworths).
-    var acct = company ? 'my account with ' + company.name : 'my account';
-
-    var items = [];
-    facts.forEach(function (x) {
-      if (factState(x.rule, choice) !== 'gone') return;
-      var t = ASK_TEXT[x.label];
-      if (t && items.indexOf(t) === -1) items.push(t);
-    });
-    var past = facts.some(function (x) { return x.rule === 'law'; });
-    // Strip keeps the account, so past records are qualified. Delete and guest already say "aren't legally required to keep".
-    var pastText = choice === 'strip' ? 'any past records you aren\'t legally required to keep' : 'past records';
-    var all = past ? items.concat([pastText]) : items;
-    var list = all.length ? (items.length ? 'my ' : '') + listJoin(all) : '';
-
-    var open, scope;
-    if (choice === 'strip') {
-      open = 'I\'d like to keep ' + acct + ' open, but please delete any personal information you no longer need.';
-      scope = list ? 'That includes ' + list + '.' : '';
-    } else if (opts.guest) {
-      open = 'I shopped with ' + (company ? company.name : 'you') + ' as a guest. Please tell me what personal information you hold about me, then delete everything you aren\'t legally required to keep.';
-      scope = list ? 'That includes ' + list + '.' : '';
-    } else {
-      open = 'Please close ' + acct + ' and delete my personal information.';
-      scope = 'Please delete everything you aren\'t legally required to keep' + (list ? ', including ' + list : '') + '.';
-    }
-
-    var details = 'My details:\nName: ' + name + '\n' + (opts.guest ? 'Email I used: ' : 'Email on the account: ') + email +
-      (member && !opts.guest ? '\nMember number: ' + member : '');
-
-    var extra = playbookLines(company, pb).concat(opts.extraLines || pb.extraLines || []).map(cleanLine).filter(Boolean);
-    var greeting = 'Hi ' + (company ? company.name : 'there') + ' privacy team,';
-    return greeting + '\n\n' + open + '\n\n' + details +
-      (scope ? '\n\n' + scope : '') +
-      (extra.length ? '\n\n' + extra.join('\n\n') : '') +
-      '\n\nPlease also stop sending me marketing, and stop sharing my information with third parties for marketing.' +
-      '\n\n' + VERIFY_TEXT[VERIFY_TEXT[pb.verify] ? pb.verify : 'email'] + ' If you need anything else from me, please ask for it all in one reply.' +
-      (choice === 'strip' || opts.guest ? '' : '\n\nI confirm I want this done and I understand it\'s permanent, so there\'s no need to check with me first.') +
-      '\n\nOnce it\'s done, could you let me know what you deleted, what you kept and why, and when the rest will be deleted?' +
-      '\n\nThanks for your help,\n' + name;
+  function askFor(company, choice, closeOk) {
+    return choice === 'delete' && company && company.sensitive && !company.synthetic && !closeOk ? 'strip' : choice;
   }
 
   /*
-   * One go: lines built from the company's playbook in data/companies.json, taken from its own privacy policy.
-   *   alsoCovers: loyalty programs and sub-brands that share the same customer record (never sister companies on our list)
-   *   keepsByLaw: what the policy says it must keep by law, so they can keep only that
-   *   a company with both an email and a form is asked to treat the email as the form request
+   * The first email, put together from the wording file.
+   * p: company (or null), name (who it's to), segment, region, user,
+   *    mode: delete | strip | guest | sensitive | noAccount | noAccountStrip,
+   *    member, username, items (what to delete, in the person's words), mustKeep, needsMore, how, when, extraLines
+   * Never includes card numbers, passwords, ID numbers or a date of birth: the only values used are the person's
+   * name and email, and a member number or username we found or they typed.
    */
-  var VERIFY_TEXT = {
-    email: 'If you need to confirm it\'s me, please send a code or link to this email address rather than asking for ID documents.',
-    'sign in': 'If you need to confirm it\'s me, I can sign in to my account, or you can send a code or link to this email address.',
-    phone: 'If you need to call me to confirm it\'s me, please email first so I know the call is really from you.'
-  };
+  function firstEmail(p) {
+    var t = tpl(), f = t.first, lv = levels(p.company, p.segment), region = p.region || 'other';
+    var get = function (k) { return part(lv, 'first', null, k, region); };
+    var noAcct = p.mode === 'noAccount' || p.mode === 'noAccountStrip';
+    var keepOpen = p.mode === 'strip' || p.mode === 'sensitive';
+    var vars = {
+      company: greetName(p.name) || 'there',
+      name: cleanHeader(p.user.name) || '[Your name]',
+      email: cleanHeader(p.user.email) || '[your email address]',
+      member: noAcct || p.mode === 'guest' ? '' : cleanHeader(p.member || ''),
+      username: noAcct || p.mode === 'guest' ? '' : cleanHeader(p.username || ''),
+      mustKeep: cleanLine(p.mustKeep), when: cleanHeader(p.when || ''),
+      deadline: isRegionMap(f.deadline) ? f.deadline[region] || '' : f.deadline
+    };
+    if (noAcct) vars.how = fill(own(f.how, p.how) ? f.how[p.how] : f.how.general, vars);
+    var first = [fill(f.open[noAcct ? 'noAccount' : p.mode === 'guest' ? 'guest' : 'account'], vars)];
+    ['member', 'username'].forEach(function (k) { if (vars[k] && get(k)) first.push(fill(get(k), vars)); });
+    var more = p.needsMore && !noAcct ? fill(get('needsMore'), vars) : '';
 
-  function listJoin(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+    // The segment's items first, then what we saw or they might hold. A short list, so the email stays short.
+    var items = [];
+    if (p.mode !== 'sensitive') (get('items') || []).concat(p.items || []).forEach(function (x) {
+      x = cleanLine(x);
+      if (x && items.indexOf(x) === -1 && items.length < t.limits.items) items.push(x);
+    });
+    var extras = function (short) {
+      return [short && get('extraShort') ? get('extraShort') : get('extra'), keepOpen ? get('extraKeepOpen') : ''].concat(p.extraLines || []).map(function (x) { return fill(cleanLine(x), vars); });
+    };
+    var extra = extras(false), plainKept = false;
+    var build = function (list, askMore) {
+      var ask = fill(f.ask[p.mode], vars);
+      if (p.mode !== 'sensitive') ask += list.length ? f.withList + '\n' + list.map(function (x) { return f.bullet + x; }).join('\n') : f.noList;
+      return paras([fill(noAcct ? f.greetingNoAccount : f.greeting, vars), first.concat(askMore ? [more] : []).join(' '), ask,
+        fill(get('marketing'), vars), fill(get('law'), vars), fill(plainKept ? f.kept : get('kept'), vars)].concat(extra,
+        [fill(get('treat'), vars), fill(get('confirm'), vars), fill(f.signoff, vars)]));
+    };
+    // Over the limit: drop the "tell me exactly what" line first (the last paragraph already asks), then shorten the list.
+    var text = build(items, !!more);
+    if (wordCount(text) > t.limits.words && more) { more = ''; text = build(items, false); }
+    while (wordCount(text) > t.limits.words && items.length) { items.pop(); text = build(items, false); }
+    // Still over: the segment's extra line has a short form for this.
+    if (wordCount(text) > t.limits.words) { extra = extras(true); text = build(items, false); }
+    // Last resort (a long company name can do it): the standard, shorter paragraph about records kept by law.
+    if (wordCount(text) > t.limits.words) { plainKept = true; text = build(items, false); }
+    return text;
+  }
 
-  function playbookLines(company, pb) {
-    var out = [];
-    var also = (pb.alsoCovers || []).map(cleanLine).filter(Boolean).slice(0, 5);
-    if (also.length) out.push('Please include any details you hold for me through ' + listJoin(also) + '.');
+  /*
+   * The first email to a company on our list. facts decide the list of what to delete; opts: guest, member, username,
+   * closeOk (the "I've closed it or want it closed" tick for sensitive companies), extraLines.
+   */
+  function draft(company, facts, choice, user, opts) {
+    opts = opts || {};
+    var f = tpl().first, pb = (company && company.playbook) || {};
+    var memberFact = (facts || []).filter(function (x) { return x.label === 'Member number' && x.value; })[0];
+    var mode = choice === 'strip' ? 'strip' : opts.guest ? 'guest' : askFor(company, choice, opts.closeOk) === 'strip' ? 'sensitive' : 'delete';
+    // What we saw comes before what a company like this might hold; their own name and email come last.
+    var rank = function (x) { return /^(Name|Email|Member number)$/.test(x.label) ? 2 : x.found ? 0 : 1; };
+    var items = (facts || []).filter(function (x) { return factState(x.rule, choice) === 'gone' && own(f.factItems, x.label); })
+      .map(function (x, i) { return { x: x, i: i }; })
+      .sort(function (a, b) { return rank(a.x) - rank(b.x) || a.i - b.i; })
+      .map(function (o) { return f.factItems[o.x.label]; });
     var law = cleanLine(pb.keepsByLaw);
-    if (law) out.push('I understand you may need to keep some ' + law + '. Please keep only what the law requires.');
-    if (company && company.privacyEmail && company.requestFormUrl) out.push('If you usually take these requests through your online form, please treat this email as that request.');
-    return out;
+    return firstEmail({
+      company: company, name: company ? company.name : '', region: regionOf(company), user: user, mode: mode,
+      member: opts.member || (memberFact && memberFact.value) || '', username: opts.username || '', items: items,
+      // The playbook's wording finishes "keep some ___", so only a plain kind of record fits in the brackets.
+      mustKeep: law && !/^records\b/i.test(law) && law.length < 40 ? law : '',
+      needsMore: ((company && company.needs) || []).some(function (n) { return /\bdetails?\b|which information|information you want/i.test(String(n)); }),
+      extraLines: opts.extraLines || pb.extraLines || []
+    });
   }
 
   function cleanLine(s) { return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim(); }
 
-  function withTag(body, tagOn) { return tagOn ? body.replace(/\s+$/, '') + '\n\n' + TAG_LINE : body; }
+  // The Stickybeak line goes on every email, once, as the last line. If the person deleted or moved it, it goes back.
+  function withoutTag(body) {
+    var line = tagLine();
+    return String(body == null ? '' : body).replace(/\r/g, '').split('\n').filter(function (l) { return l.trim() !== line; }).join('\n').replace(/\s+$/, '');
+  }
+  function withTag(body) { return withoutTag(body) + '\n\n' + tagLine(); }
+
+  /*
+   * Checks an email must pass before it can be sent, whoever wrote it. Returns what's wrong, in plain words; empty means fine.
+   * opts.resend: a request sent again carries the first email under one new line, so it gets the longer limit.
+   */
+  function checkEmail(text, opts) {
+    opts = opts || {};
+    var t = tpl(), out = [], full = String(text == null ? '' : text).replace(/\r/g, ''), body = withoutTag(full);
+    var add = function (code, words) { out.push({ code: code, text: words }); };
+    var n = wordCount(body), max = opts.resend ? t.limits.resendWords : t.limits.words;
+    if (!body.trim()) add('empty', 'It\u2019s empty.');
+    if (n > max) add('words', 'It\u2019s ' + n + ' words. Keep it to ' + max + ' or fewer.');
+    if (/\{[A-Za-z]+\}|\[\[|\]\]|\[(?:your|add|insert|name|email|company|member)\b[^\]\n]*\]/i.test(body)) add('blank', 'It still has a blank to fill in, like [Your name].');
+    var bad = [];
+    (body.match(/\d(?:[ -]?\d){12,18}/g) || []).forEach(function (run) {
+      var d = run.replace(/\D/g, '');
+      if (d.length >= 13 && d.length <= 19 && luhn(d) && bad.indexOf('a card number') === -1) bad.push('a card number');
+    });
+    if (!bad.length && /\b(passport|licen[cs]e|medicare|tax file|tfn|bsb|bank account|account|card|cvv|cvc)\b\s*(?:number|no\.?|num|#)?\s*(?:is|:|=|#)?\s*[A-Z]{0,2}\d[\d -]{4,}/i.test(body)) bad.push('an ID, card or account number');
+    if (/\b(date of birth|birth ?date|d\.?o\.?b\.?|born|birthday)\b[^\n]{0,25}\d/i.test(body) ||
+      /\b\d{1,2}[\/.-]\d{1,2}[\/.-](?:19\d\d|200\d|201[0-2])\b/.test(body)) bad.push('a date of birth');
+    if (/\b(password|passcode|pass ?phrase|pin)\b\s*(?:is|:|=)\s*\S/i.test(body)) bad.push('a password');
+    if (bad.length) add('number', 'It looks like it has ' + listJoin(bad) + '. Take that out: a company should never need it by email.');
+    if (full.replace(/\s+$/, '').split('\n').pop().trim() !== t.line) add('line', 'The last line must be \u201c' + t.line + '\u201d');
+    return out;
+  }
+  /*
+   * A company we can't email or send a form to may still have a route the person can use themselves:
+   * a delete page in their account, a phone number, or a postal address, all from the company's own privacy policy.
+   * Returns { kind: 'account' | 'phone' | 'post', url, contact, script } or null. Nothing here is ever sent by us.
+   */
+  function otherRoute(company, user) {
+    var c = company || {};
+    if (c.privacyEmail || c.requestFormUrl || c.synthetic) return null;
+    var t = tpl(), f = t.first, region = regionOf(c);
+    if (/^https:\/\/[^\s]+$/.test(String(c.deletePageUrl || '')) && (c.requestMethod === 'in account' || !c.requestMethod)) return { kind: 'account', url: c.deletePageUrl, contact: '', script: '' };
+    if (c.requestMethod !== 'phone' && c.requestMethod !== 'post') return null;
+    // Research notes sometimes add what an address is not for. That part stays with us.
+    // Any part that gives an email address is left out too: it's an address we chose not to send requests to.
+    var contact = cleanHeader(String(c.otherContact || '').split(/\s*Not for requests:/i)[0]).split(/(?<=[.;])\s+/)
+      .filter(function (part) { return !/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]/.test(part); }).join(' ').replace(/[;,\s]+$/, '').slice(0, 400);
+    if (!contact || !/\d/.test(contact)) return null;
+    var vars = { company: greetName(c.name), name: cleanHeader(user && user.name) || '[Your name]', email: cleanHeader(user && user.email) || '[your email address]',
+      deadline: isRegionMap(f.deadline) ? f.deadline[region] || '' : f.deadline };
+    return { kind: c.requestMethod, url: '', contact: contact, script: fill(t.other[c.requestMethod], vars) };
+  }
+
+  // The note shown next to a company that has its own wording, or ''.
+  function noteFor(company) {
+    var t = tpl(), id = company && company.template;
+    return id && own(t.companies, id) ? String(t.companies[id].note || '') : '';
+  }
+
+  function listJoin(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
 
   /* ---------- Sending ---------- */
 
@@ -924,7 +1056,6 @@
   var DAY_MS = 864e5;
   function daysSince(isoDate, now) { return Math.floor(((now || Date.now()) - Date.parse(isoDate + 'T00:00:00Z')) / DAY_MS); }
 
-  // kind: id | info | form | refused | chase
   var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   // 2026-11-25 -> 25 November 2026. Anything else is left as it is.
   function longDate(iso) {
@@ -932,83 +1063,56 @@
     return m ? +m[3] + ' ' + MONTH_NAMES[+m[2] - 1] + ' ' + m[1] : String(iso || '');
   }
   /*
-   * kind: id | info | form | self | confirm | refused | promised | resend | chase
-   * opts: member, noAccount, asked (details they asked for), law (they said the law makes them keep records),
-   *       ticket (their own reference number), ask ('strip' keeps the account open),
-   *       resend only: original (the request as sent), was (where it first went), why (marketing | machine | platform | left | unread | bounce)
+   * A follow-up, from the wording file. Which one goes with which reply:
+   *   id F1 | form F2a | self F2b | info F3 | refused F4 (they named the law) or F5 | chase F6 (after an automatic reply) or F8
+   *   resend F7 | promised F9 | confirm ("are you sure?") | webform (text to paste into their form)
+   * opts: member, noAccount, law, auto (an automatic reply came), ticket (their own reference number), ask ('strip' keeps the account open),
+   *       resend only: original (the request as sent), was (where it first went),
+   *                    why (bounce | left | unread | wrong | marketing | machine | platform | personal)
+   * Only F4 and F5 to Australian companies on our list mention the OAIC. Nothing else names a consequence.
    */
+  var FOLLOW_IDS = { id: 'F1', form: 'F2a', self: 'F2b', info: 'F3', resend: 'F7', promised: 'F9', confirm: 'confirm', webform: 'form' };
+  function followUpId(kind, opts) {
+    opts = opts || {};
+    return kind === 'refused' ? (opts.law ? 'F4' : 'F5') : kind === 'chase' ? (opts.auto ? 'F6' : 'F8') : FOLLOW_IDS[kind] || 'F8';
+  }
   function followUp(kind, company, user, req, opts) {
     opts = opts || {};
-    var name = cleanHeader(user.name) || '[Your name]';
-    var email = cleanHeader(user.email) || '[your email address]';
-    var member = cleanHeader(opts.member || '');
-    var ticket = cleanHeader(opts.ticket || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 24);
-    var yours = ticket ? ', your reference ' + ticket : '';
-    var strip = opts.ask === 'strip';
-    var details = opts.noAccount ? 'I\u2019m writing from the same email address we used before, ' + email + '.' :
-      'I\u2019m writing from the email address on the account, ' + email + '.' + (member ? ' My member number is ' + member + '.' : '');
-    var thanks = 'Thanks for getting back to me about my privacy request (' + req.ref + yours + ').';
-    var body;
-    if (kind === 'id') {
-      body = thanks + '\n\n' + details +
-        ' I\u2019d rather not send copies of ID documents, as that would mean you hold more of my personal information, not less.\n\n' +
-        'Is there another way to confirm it\u2019s me? For example, you could send a code to this email address, or ask me about my account. If you do need something more, please tell me the least you need, and how you\u2019ll delete it once you\u2019ve checked.';
-    } else if (kind === 'info') {
-      var asked = (opts.asked || []).map(cleanHeader).filter(Boolean).slice(0, 6);
-      var lines = ['Name: ' + name, (opts.noAccount ? 'Email I used: ' : 'Email on the account: ') + email];
-      if (member) lines.push('Member number: ' + member);
-      asked.forEach(function (f) { if (!(member && /member number/i.test(f))) lines.push(f + ': ' + FILL); });
-      body = thanks + '\n\nHere are my details:\n' + lines.join('\n') +
-        '\n\nThat should be enough to find me. Please go ahead with my request once you have. If you still can\u2019t find my details, please tell me exactly what else you need, all in one reply.';
-    } else if (kind === 'form') {
-      body = thanks + '\n\nI\u2019ve made my request by email from the address on my account, ' + email +
-        '. Could you please handle it from this email? If you can\u2019t, please tell me why.';
-    } else if (kind === 'self') {
-      body = thanks + '\n\nI\u2019d like you to do this from your side, please. ' + details +
-        ' I\u2019m asking in writing, and removing it myself in the account wouldn\u2019t tell me what you still keep behind the scenes.\n\n' +
-        'Please ' + (strip ? 'delete the personal information you no longer need' : 'close the account and delete my personal information') +
-        ', then let me know what you deleted and what you kept. If you can\u2019t do it from your side, please tell me why.';
-    } else if (kind === 'confirm') {
-      body = thanks + '\n\nYes, I confirm. ' + details + '\n\nPlease go ahead and ' +
-        (strip ? 'delete the personal information you no longer need. I\u2019d like to keep the account open.' :
-          opts.noAccount ? 'delete my personal information.' : 'close my account and delete my personal information. I understand this is permanent and I will lose access to the account and anything in it.') +
-        ' You don\u2019t need to check with me again.\n\nOnce it\u2019s done, please let me know what you deleted, and what you kept and why.';
-    } else if (kind === 'refused') {
-      body = 'Thanks for your reply to my privacy request (' + req.ref + yours + ').\n\n' +
-        (opts.law ? 'I understand the law requires you to keep some records for a set time, and I\u2019m not asking you to delete those early.' :
-          'If a law requires you to keep some of it, I\u2019m not asking you to delete that part early. Please tell me which law it is and what it covers.') +
-        ' For everything else, could you please:\n' +
-        (strip ? '' : '- close my account, if it\u2019s still open\n') +
-        '- delete the personal information the law doesn\u2019t require you to keep, such as marketing and contact preferences, app and website activity, saved payment details and copies of documents\n' +
-        '- stop using what you keep for marketing or anything else, and stop sharing it\n' +
-        '- delete or de-identify what\u2019s left as soon as the time you must keep it ends, and tell me roughly when that will be\n\n' +
-        'A short reply confirming these is all I need.';
-    } else if (kind === 'resend') {
-      // The same request, sent again to a better address. One opening line says where it first went and why.
-      var why = { marketing: 'a marketing address', machine: 'an automatic address', platform: 'a job or booking site address', personal: 'the wrong address',
-        left: 'someone who has since left', unread: 'a mailbox that isn\u2019t monitored', bounce: 'an address that no longer works' }[opts.why] || 'a different address';
-      var was = isEmail(cleanHeader(opts.was || '')) ? cleanHeader(opts.was) : '';
-      var line = 'I first sent this request on ' + longDate(req.date) + (was ? ' to ' + was : '') + ', which turned out to be ' + why +
-        ', so I\u2019m sending it to you to make sure it reaches the right team.';
-      var orig = String(opts.original || '').replace(/\r/g, '');
+    var t = tpl(), f = t.first, id = followUpId(kind, opts), base = t.followUps[id];
+    var lv = levels(company, opts.segment), region = regionOf(company);
+    var strip = opts.ask === 'strip', askKey = opts.noAccount ? 'noAccount' : strip ? 'strip' : 'delete';
+    var vars = {
+      company: greetName(company && company.name) || 'there',
+      name: cleanHeader(user.name) || '[Your name]',
+      email: cleanHeader(user.email) || '[your email address]',
+      member: cleanHeader(opts.member || ''),
+      ref: cleanHeader(req.ref || ''),
+      'case': cleanHeader(opts.ticket || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 24),
+      date: longDate(req.date),
+      deadline: isRegionMap(f.deadline) ? f.deadline[region] || '' : f.deadline,
+      addressPhrase: f.addressPhrase[opts.noAccount ? 'noAccount' : 'account'],
+      old: isEmail(cleanHeader(opts.was || '')) ? cleanHeader(opts.was) : ''
+    };
+    var chosen = { why: opts.why, action: askKey, promise: askKey, noOriginal: askKey };
+    Object.keys(base).forEach(function (k) {
+      if (k === 'body' || k === 'for') return;
+      var v = part(lv, 'followUps', id, k, region);
+      if (v && typeof v === 'object') v = own(v, chosen[k]) ? v[chosen[k]] : v.other || '';
+      vars[k] = fill(v, vars);
+    });
+    if (!strip) vars.keepOpen = '';
+    var greeting = fill(opts.noAccount ? f.greetingNoAccount : f.greeting, vars), signoff = fill(f.signoff, vars);
+    var body = paras(base.body.map(function (x) { return fill(x, vars); }));
+    if (id === 'F7') {
+      // The same request, sent to a better address: the first email's greeting, one new line, then the request as it was.
+      var orig = withoutTag(opts.original);
       var cut = orig.indexOf('\n\n');
-      // Keeps the original greeting, then the new line, then the request exactly as it was.
-      if (/^(hi|hello|dear)\b/i.test(orig) && cut !== -1 && cut < 120) return orig.slice(0, cut) + '\n\n' + line + orig.slice(cut);
-      if (orig) return 'Hi ' + company.name + (opts.noAccount ? '' : ' privacy team') + ',\n\n' + line + '\n\n' + orig;
-      body = line + '\n\nPlease ' + (strip ? 'delete the personal information you no longer need' : opts.noAccount ? 'delete my personal information' : 'close my account and delete my personal information') +
-        '. ' + details + '\n\nOnce it\u2019s done, please let me know what you deleted, and what you kept and why.';
-    } else if (kind === 'promised') {
-      body = 'Thanks for your help with my privacy request (' + req.ref + yours + ').\n\nYou let me know it would be actioned. Could you please confirm it\u2019s now done, and tell me what you deleted, and what you kept and why?';
-    } else {
-      body = 'I emailed you on ' + longDate(req.date) + ' with a privacy request (' + req.ref + yours + ') and haven\u2019t had ' + (ticket ? 'an answer' : 'a reply') + ' yet.\n\n' +
-        'Could you please let me know where it\u2019s up to? ' + details + ' If you have any questions, please ask them all in one reply.';
+      if (/^(hi|hello|dear)\b/i.test(orig) && cut !== -1 && cut < 120) return orig.slice(0, cut) + '\n\n' + body + orig.slice(cut);
+      if (orig) return greeting + '\n\n' + body + '\n\n' + orig;
+      body = paras([body, vars.noOriginal]);
     }
-    return 'Hi ' + company.name + (opts.noAccount ? '' : ' privacy team') + ',\n\n' + body + '\n\nThanks,\n' + name;
+    return paras([greeting, body, signoff]);
   }
-  // Blanks the person fills in before a follow-up can be sent.
-  var FILL = '[add this, or delete this line]';
-  function hasBlanks(text) { return String(text || '').indexOf('[add this') !== -1; }
-
   function reSubject(subject) {
     var s = cleanHeader(subject);
     return /^re:/i.test(s) ? s : 'Re: ' + s;
@@ -1093,12 +1197,13 @@
     findMemberNumber: findMemberNumber, hasSavedCardHint: hasSavedCardHint, htmlToText: htmlToText, luhn: luhn,
     classify: classify, RULES: RULES, RULE_YEARS: RULE_YEARS, newRules: newRules, ruleFor: ruleFor, applyRules: applyRules, ruleExempt: ruleExempt, DEFAULT_CHOICE: DEFAULT_CHOICE,
     factsFor: factsFor, factState: factState,
-    draft: draft, withTag: withTag, subjectFor: subjectFor, TAG_LINE: TAG_LINE, playbookLines: playbookLines, VERIFY_TEXT: VERIFY_TEXT, testRecipient: testRecipient, quotedPrintable: quotedPrintable, refFilterQueries: refFilterQueries,
+    draft: draft, firstEmail: firstEmail, askFor: askFor, withTag: withTag, withoutTag: withoutTag, tagLine: tagLine, setTemplates: setTemplates, templates: tpl, checkEmail: checkEmail, noteFor: noteFor, otherRoute: otherRoute, wordCount: wordCount, regionOf: regionOf,
+    subjectFor: subjectFor, testRecipient: testRecipient, quotedPrintable: quotedPrintable, refFilterQueries: refFilterQueries,
     buildMime: buildMime, rawForGmail: rawForGmail, b64url: b64url, mailtoHref: mailtoHref,
     PROVIDERS: PROVIDERS, providerFor: providerFor, composeHref: composeHref,
     SendQueue: SendQueue, choiceFromSubject: choiceFromSubject,
     makeRef: makeRef, refIn: refIn, plusAddress: plusAddress, OLD_TAG: OLD_TAG, replyToList: replyToList, topFive: topFive,
     formatSummary: formatSummary, parseSummary: parseSummary, trustedSummary: trustedSummary, SUMMARY_SUBJECT: SUMMARY_SUBJECT,
-    classifyReply: classifyReply, followUp: followUp, hasBlanks: hasBlanks, FILL: FILL, reSubject: reSubject, daysSince: daysSince
+    classifyReply: classifyReply, followUp: followUp, followUpId: followUpId, longDate: longDate, reSubject: reSubject, daysSince: daysSince
   };
 });
