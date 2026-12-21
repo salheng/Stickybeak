@@ -74,7 +74,11 @@
     ['voltcave', 'guest', 3, 'sent', 'none'],
     ['ironyard', 'delete', 20, 'failed', 'none'],
     ['harbourview', 'delete', 20, 'sent', 'bounce'],
-    ['stepstone', 'delete', 20, 'sent', 'none']
+    ['stepstone', 'delete', 20, 'sent', 'none'],
+    ['boltshed', 'delete', 20, 'sent', 'moved'],
+    ['marlowefinch', 'delete', 20, 'sent', 'confirm'],
+    ['deskdot', 'guest', 20, 'sent', 'promised'],
+    ['ticketmoth', 'guest', 20, 'sent', 'nothing']
   ];
   // Businesses not on our list, emailed at the address from the person's own emails.
   var FORGOTTEN = {
@@ -87,6 +91,10 @@
     auto: 'Thank you for contacting us. This is an automated response to confirm we have received your email. We aim to respond within 30 days.',
     refused: 'Hi Alex,\n\nUnfortunately we are unable to delete your information, as we are required by law to retain it.\n\nPrivacy team',
     unclear: 'Hi Alex,\n\nThanks for getting in touch. Your email has been passed to the relevant team.\n\nCustomer care',
+    moved: 'Thank you for your email. This mailbox is no longer monitored and your message will not be read.\n\nFor privacy requests, please email privacy.officer@boltshed.example.',
+    confirm: 'Hi Alex,\n\nThanks for your request. Closing your account is permanent and any points will be lost. Please reply to confirm that you would like us to proceed.\n\nPrivacy team',
+    promised: 'Hi Alex,\n\nThanks for getting in touch. Your details will be deleted from our systems within 30 days.\n\nPrivacy team',
+    nothing: 'Hi Alex,\n\nWe have searched our systems and we do not hold any personal information about you under this email address.\n\nPrivacy team',
     'inbox-only': 'Hi Alex,\n\nWe have deleted the personal information we no longer need, as you asked.\n\nLoopline Privacy'
   };
 
@@ -114,9 +122,11 @@
         return;
       }
       put({
-        threadId: kind === 'unclear' ? 'other-thread-' + c.id : tid, date: when + 4 * DAY, from: '"' + c.name + ' Privacy" <' + c.privacyEmail + '>',
-        to: kind === 'inbox-only' ? USER.email : plus, subject: 'RE: ' + DB.subjectFor(q[1] === 'strip' ? 'strip' : 'delete', q[1] === 'guest', kind === 'unclear' ? '' : ref),
-        messageId: '<reply-' + c.id + '@' + c.domains[0] + '>', inReplyTo: sentId, references: sentId, body: REPLY_TEXT[kind], auto: kind === 'auto'
+        // 'unclear' and 'inbox-only' lost our reference; 'moved' is an automatic reply, which goes to the plain address.
+        threadId: kind === 'unclear' || kind === 'inbox-only' ? 'other-thread-' + c.id : tid, date: when + (kind === 'moved' ? 60000 : 4 * DAY), from: '"' + c.name + ' Privacy" <' + c.privacyEmail + '>',
+        to: kind === 'inbox-only' || kind === 'moved' ? USER.email : plus,
+        subject: (kind === 'moved' ? 'Automatic reply: ' : 'RE: ') + DB.subjectFor(q[1] === 'strip' ? 'strip' : 'delete', q[1] === 'guest', kind === 'unclear' || kind === 'inbox-only' ? '' : ref),
+        messageId: '<reply-' + c.id + '@' + c.domains[0] + '>', inReplyTo: sentId, references: sentId, body: REPLY_TEXT[kind], auto: kind === 'auto' || kind === 'moved'
       });
     });
     var ours = '"DeleteBot" <summary@' + SUMMARY_DOMAIN + '>';
