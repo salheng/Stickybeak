@@ -25,11 +25,11 @@ tier on the consent screen's Data access page. The tiers below are from memory.
 
 ## 2. Scopes to request
 
-| Scope | Tier (confirm) | Asked when |
+| Scope | Tier (confirmed on the Data access page, 21 Dec 2026) | Asked when |
 |---|---|---|
 | `https://www.googleapis.com/auth/gmail.readonly` | Restricted | The person presses Connect |
 | `https://www.googleapis.com/auth/gmail.send` | Sensitive | The person presses Send |
-| `https://www.googleapis.com/auth/gmail.labels` | Lower | The person presses Send |
+| `https://www.googleapis.com/auth/gmail.labels` | Non-sensitive | The person presses Send |
 | `https://www.googleapis.com/auth/gmail.settings.basic` | Restricted | The person presses Send |
 
 Remove any scope from the consent screen that isn't in this table. `gmail.metadata` is only used
@@ -147,3 +147,29 @@ set `TEST_RECIPIENT: 'self'` on a test deploy for the recording.
 - The privacy policy doesn't say how Google user data is used, stored and shared
 - The home page or privacy policy is on a domain that isn't verified
 - The app name on the consent screen differs from the name on the site
+
+## 9. What was submitted (21 December 2026)
+
+App published to production and submitted for verification. Category for restricted scopes: Email productivity.
+Video: https://youtu.be/0isfNsZUjmw. The form allows 1,000 characters per box, so these shorter texts were used.
+
+### Sensitive scopes (gmail.send)
+
+```text
+Stickybeak helps a person ask companies to delete their personal data. After the user reviews and edits each request on screen and presses Send, gmail.send sends those requests from the user's own Gmail address, one at a time. Sending from the user's own address is what lets the company match the request to the account and reply to the user directly. Nothing is sent that the user has not been shown, and at most 25 emails are sent in one run. The access token is held in page memory only and is revoked when the user finishes. Sending happens in the user's browser; no email content passes through our servers.
+
+Why a narrower scope is not enough: gmail.send is the narrowest scope that can send mail. We do not request gmail.compose, gmail.modify or full mail access.
+```
+
+### Restricted scopes (gmail.readonly, gmail.settings.basic)
+
+```text
+All processing happens in the user's browser. No Gmail data is sent to, stored on or accessible from our servers, and the token is revoked when the user finishes.
+
+gmail.readonly: finds which companies hold the user's data. We run a Gmail search per company and read sender, subject and date. For companies we can contact, we open up to two emails to find a membership number for the deletion request. On a later visit we read the companies' replies. gmail.metadata is not enough: it cannot run searches (no q parameter) and cannot read message bodies, where membership numbers and replies are.
+
+gmail.settings.basic: used once, when the user presses Send, to create filters that label companies' replies and keep them out of the inbox (by reply address and by request reference in the subject). We only create these filters and never read or change other settings. No narrower scope can create a filter; without it, replies to many requests land unsorted in the inbox.
+```
+
+Both acknowledgements were ticked, including the one about the CASA security assessment. The additional
+info box argued that Gmail data is only processed in the user's browser.
