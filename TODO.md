@@ -137,7 +137,8 @@ The first real run sent 180 emails; about 48 went to addresses nobody reads (no-
 - [x] GOOGLE-VERIFICATION.md: scope justifications, consent screen fields, video script
 - [ ] Google verification: verify the domain in Search Console, fill the consent screen, record the video, submit
 - [ ] Privacy policy: contact address, Cloudflare log retention, remove the "Draft" banner after the legal read
-- [ ] Decide: keep "DeleteBot" for the Gmail folder, the +deletebot reply address and the summary, or rename to Stickybeak before launch (cheapest now, while only test requests exist)
+- [x] Gmail folder, reply address (+stickybeak) and summary renamed to Stickybeak; old +deletebot replies and old summaries still read
+- [x] LAUNCH-DRAFTS.md: contact address steps and text, host wording, brief and sample emails for the legal read
 - [ ] Remember past runs, so a second scan doesn't offer businesses already asked
 - [ ] Add the trystickybeak.com routes to wrangler.jsonc
 
