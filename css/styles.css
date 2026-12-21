@@ -607,3 +607,8 @@ dialog[open] .provs:last-of-type .prov:nth-child(3){animation-delay:.2s}
 .doc details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
 .doc details.sec>:last-child{margin-bottom:20px}
 .doc details.sec>summary+*{margin-top:0}
+
+/* the bird, left of the name */
+.birdmark{height:34px;width:auto;vertical-align:middle;margin:-4px 10px 0 0}
+.logo a,.top .btn{white-space:nowrap}
+@media (max-width:800px){.birdmark{height:24px;margin-right:7px}.logo{font-size:18px}.top .btn.sm{padding:6px 11px;font-size:14px}.top .wrap{gap:10px}}
