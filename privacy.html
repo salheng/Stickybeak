@@ -14,7 +14,7 @@
 <main class="wrap doc">
 <h1 class="small">Privacy policy</h1>
 <p class="draftnote">Draft for legal review. Not yet approved for launch.</p>
-<p>Last updated 14 December 2026.</p>
+<p>Last updated 21 December 2026.</p>
 <h2>The short version</h2>
 <ul>
 <li>We don't have an account system, and no server of ours ever sees your emails or your Gmail access.</li>
@@ -28,15 +28,16 @@
 <p>You sign in with Google, and Google gives this page a temporary access key. It's kept in the page's memory only, never saved and never sent to us. We ask Google to cancel it when you finish, press Stop, or press Disconnect Gmail, then check that it no longer works. If it isn't cancelled, it stops working on its own within about an hour.</p>
 <p>We ask for these permissions, each only when it's needed:</p>
 <ul>
-<li><strong>Read your email</strong> (gmail.readonly). To find companies, we search your email for each company on our list and read the sender, recipient, subject and date. If you choose the slower full scan, we read those details for your newest 10,000 emails. For companies we can contact, we open a few emails to look for a membership number. We don't open emails from banks, insurers or health providers. On a later visit, we use this to find your Stickybeak requests and the replies to them.</li>
+<li><strong>Read your email</strong> (gmail.readonly). To find companies, we search your email for each company on our list and read the sender, recipient, subject and date. If you choose the slower full scan, we read those details for your newest 10,000 emails. For companies we can contact, we open a few emails to look for a membership number. We don't open emails from banks, insurers or health providers. We also look for businesses outside our list that you've dealt with, such as agents, employers and recruiters. For those we read the same details, plus the file names of attachments on emails you sent them. We don't open the attachments. On a later visit, we use this to find your Stickybeak requests and the replies to them.</li>
 <li><strong>Send email</strong> (gmail.send). Only when you press Send, and only for the emails you reviewed, from your address, one at a time.</li>
-<li><strong>Manage labels</strong> (gmail.labels) and <strong>basic settings</strong> (gmail.settings.basic). Only when you press Send, to make a "DeleteBot" label and a filter that moves replies to your +deletebot address out of your inbox. The filter keeps working after our access ends. You can delete it in Gmail under Settings, See all settings, Filters and blocked addresses.</li>
+<li><strong>Manage labels</strong> (gmail.labels) and <strong>basic settings</strong> (gmail.settings.basic). Only when you press Send, to make a "DeleteBot" label and two kinds of filter that move replies out of your inbox: one for mail sent to your +deletebot address, and one for mail whose subject carries the reference of a request you sent (like DB-7K2Q9). The filters keep working after our access ends. You can delete them in Gmail under Settings, See all settings, Filters and blocked addresses.</li>
 </ul>
 <p>In limited mode we ask for gmail.metadata instead of gmail.readonly. We read the sender, recipient, subject and date of your emails, and can't open the emails themselves or search them.</p>
 <p>Your browser talks to Google directly. Stickybeak's use of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.</p>
 </details>
 <details class="sec">
 <summary><h2>What we keep</h2></summary>
+<p>The summary email, check-in reminders and shared replies below are only offered once our service for them is switched on. Until then the site doesn't ask about them, and nothing about you reaches us.</p>
 <h3>Your summary email (on unless you switch it off)</h3>
 <p>So we can email you a list of who you asked, your browser sends our service:</p>
 <ul>
@@ -57,7 +58,14 @@
 </details>
 <details class="sec">
 <summary><h2>What our web host sees</h2></summary>
-<p>Like any website, the server that hosts these files can see basic request details such as your IP address and browser type. [To confirm once hosting is chosen: who the host is, what it logs and for how long.]</p>
+<p>This site is hosted on Cloudflare. Like any website host, it can see basic request details such as your IP address and browser type. [To confirm before launch: what Cloudflare logs for this site and for how long.]</p>
+</details>
+<details class="sec">
+<summary><h2>Other services your browser contacts</h2></summary>
+<ul>
+<li><strong>Google</strong>, for sign-in and for reading and sending your email, as described above.</li>
+<li><strong>Have I Been Pwned</strong>. To show whether a company on your list has had a data breach, your browser downloads its public list of breaches. Nothing about you or your email is sent with that request, though like any website it can see your IP address.</li>
+</ul>
 </details>
 <details class="sec">
 <summary><h2>Questions</h2></summary>

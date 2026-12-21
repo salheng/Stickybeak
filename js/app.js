@@ -1545,8 +1545,10 @@
     S.dryRun = S.mode === 'gmail' && !DEMO && !CFG.SENDING_ENABLED;
     $('confExtras').hidden = S.mode !== 'gmail';
     // The summary and check-ins confirm the address with a Google sign-in, so they're Gmail only for now.
-    $('sumOnRow').hidden = $('checkinQ').hidden = MS();
-    if (MS()) { S.sumOn = false; S.checkin = 'no'; }
+    // Also hidden until our service exists (SERVICE_URL): we don't offer what we can't do.
+    var noService = MS() || !serviceOn();
+    $('sumOnRow').hidden = $('checkinQ').hidden = noService;
+    if (noService) { S.sumOn = false; S.checkin = 'no'; }
     if (!S.scanning) $('confErr').textContent = '';
     if (S.overCap) $('confErr').textContent = 'That\u2019s ' + S.overCap + ' emails. We send up to ' + MAX_RUN + ' in one go, so your mailbox isn\u2019t flagged for sending too many at once. Go back and choose the ' + MAX_RUN + ' that matter most. You can come back for the rest.';
     paintWho();
@@ -1574,6 +1576,19 @@
   document.querySelectorAll('input[name=checkin]').forEach(function (i) { i.addEventListener('change', function () { S.checkin = i.value; $('confErr').textContent = ''; paintWho(); }); });
 
   // Does this send need our service (summary or check-ins), for real?
+  // The summary email and check-ins need our service. The demo shows them; a build without SERVICE_URL hides them.
+  function serviceOn() { return !!DEMO || window.DBService.configured(); }
+  // "What we keep" on the page lists only what this build can actually do.
+  (function paintKeep() {
+    if (!$('keepSum')) return;
+    $('keepSum').hidden = $('keepCheck').hidden = !serviceOn();
+    $('keepShare').hidden = !REVIEW;
+    var n = [$('keepSum'), $('keepCheck'), $('keepShare')].filter(function (li) { return !li.hidden; }).length;
+    if (n === 3) return;
+    var never = 'Your emails, the companies we find and your Gmail or Outlook access never reach us.';
+    $('tipKeep').textContent = n ? never + ' There ' + (n === 1 ? 'is one exception, and it is' : 'are two exceptions, and each is') + ' your choice.' : never + ' We have no server that receives anything about you.';
+    if (!n) { $('keep').firstChild.textContent = 'We keep nothing'; $('keepSum').parentNode.hidden = true; }
+  })();
   function needsService() { return S.mode === 'gmail' && !DEMO && !S.dryRun && window.DBService.configured() && (S.sumOn || S.checkin === 'yes'); }
   // Confirm the address with Google's signed sign-in token now, before sending, so the summary can go later.
   function paintWho() {

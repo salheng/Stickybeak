@@ -130,6 +130,17 @@ The first real run sent 180 emails; about 48 went to addresses nobody reads (no-
 - [ ] Businesses that only take a web form: show the form link on the row
 - [ ] Open directory (datarequests.org, CC0, 3,090 companies) is Europe-focused: 4 of 179 organisations in the run. Useful as leads for hand-checks, not for sending
 
+## 14. Opening to the public (21 Dec)
+- [x] Live on trystickybeak.com (and www); Google sign-in origin added
+- [x] Summary email, check-ins and shared replies are hidden until the service exists (SERVICE_URL, REVIEW_ADDRESS)
+- [x] Privacy policy and terms match the site: both reply filters, forgotten businesses, Cloudflare, Have I Been Pwned
+- [x] GOOGLE-VERIFICATION.md: scope justifications, consent screen fields, video script
+- [ ] Google verification: verify the domain in Search Console, fill the consent screen, record the video, submit
+- [ ] Privacy policy: contact address, Cloudflare log retention, remove the "Draft" banner after the legal read
+- [ ] Decide: keep "DeleteBot" for the Gmail folder, the +deletebot reply address and the summary, or rename to Stickybeak before launch (cheapest now, while only test requests exist)
+- [ ] Remember past runs, so a second scan doesn't offer businesses already asked
+- [ ] Add the trystickybeak.com routes to wrangler.jsonc
+
 ## Waiting on you
 - [ ] Microsoft app registration (Entra) and its client ID for MICROSOFT_CLIENT_ID
 - [ ] Test Outlook accounts: one Outlook.com or Hotmail, one Microsoft 365 work or school

@@ -21,6 +21,8 @@
   var READ = 'https://www.googleapis.com/auth/gmail.readonly';
   var SEND = 'https://www.googleapis.com/auth/gmail.send';
   var DAY = 864e5;
+  // The updated summary needs our service; hidden in a build without it.
+  function serviceOn() { return !!DEMO || window.DBService.configured(); }
   var SUMMARY_DOMAIN = DEMO ? 'deletebot.example' : String(CFG.SUMMARY_DOMAIN || '').toLowerCase();
   var GROUPS = [
     ['needs', 'They need something', 'Answer with details we already have. We never send ID.'],
@@ -88,7 +90,7 @@
     $('checkTitle').textContent = 'Checking your replies';
     $('checkLede').textContent = 'We only look for your Stickybeak requests and their replies, then remove our access.';
     $('checkProgress').hidden = false;
-    $('checkActs').hidden = true; $('checkDone').hidden = true; $('sum2Label').hidden = false;
+    $('checkActs').hidden = true; $('checkDone').hidden = true; $('sum2Label').hidden = !serviceOn();
     clear($('checkGroups')); $('checkErr').textContent = ''; $('checkSource').textContent = '';
     A.renderShare($('checkShare'));
     A.setConn();
@@ -541,7 +543,7 @@
     return { kind: 'update', firstName: window.DBSummary.cleanName(S.user.name).split(' ')[0], items: items, finish: [], folder: true, accessRemoved: S.revoked === true || DEMO, checkins: false };
   }
   function sendUpdate() {
-    if (V.updateCtx || !$('sum2On').checked) return;
+    if (V.updateCtx || !serviceOn() || !$('sum2On').checked) return;
     V.updateCtx = { box: $('summaryBox2'), payload: updatePayload(), summary: true, checkins: false };
     A.deliverSummary(V.updateCtx);
   }

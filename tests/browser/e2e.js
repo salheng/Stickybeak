@@ -315,7 +315,7 @@ async function storageEmpty(page) {
     check(await page.$eval(row('x:harbourside-realty.com.au') + ' .foot .addr', p => p.textContent.includes('info@harbourside-realty.com.au')), 'changed address used');
     await page.click('#toConfirm');
     check((await page.textContent('#confSend')) === 'Show what would be sent', 'dry run button label');
-    await page.check('input[name=checkin][value=yes]');
+    check(await page.isHidden('#sumOnRow') && await page.isHidden('#checkinQ'), 'no service set up: summary and check-ins are not offered');
     await page.click('#confSend');
     await page.waitForSelector('#send:not([hidden])');
     await page.waitForFunction(() => !document.querySelector('#toDone').disabled);
@@ -330,7 +330,8 @@ async function storageEmpty(page) {
     check((await page.textContent('#revokeBox')).includes('Gmail access is gone'), 'revoke reported');
     check(await page.isHidden('#conn'), 'disconnect bar hidden after revoke');
     check(await page.$eval('#sentList', s => s.textContent.includes('To: kmartprivacyofficer@kmart.com.au') && s.textContent.includes('To: info@harbourside-realty.com.au')), 'shows what would be sent');
-    check((await page.textContent('#summaryBox')).includes('Sending was off'), 'dry run: no summary sent');
+    check(await page.isHidden('#summaryBox'), 'no service set up: no summary box');
+    check(await page.isHidden('#keepSum') && await page.isHidden('#keepCheck') && await page.isHidden('#keepShare') && (await page.textContent('#keep')).startsWith('We keep nothing') && !(await page.textContent('#keep')).includes('unless'), 'what we keep lists only what this build does');
     check(log.includes('TOKENINFO') && (await page.textContent('#revokeBox')).includes('old access no longer works'), 'old token checked dead');
     await page.screenshot({ path: SHOTS + '/9-dryrun-done.png', fullPage: true });
     check(await storageEmpty(page), 'gmail: nothing stored');
@@ -498,7 +499,7 @@ async function storageEmpty(page) {
     const n = await page.evaluate(() => DBApp.state().rows.filter(r => r.choice && r.choice !== 'skip' && r.company.privacyEmail).length);
     await page.click('#toConfirm');
     check(await page.$('#confShare .sharebox') === null, 'share not asked twice once answered');
-    await page.check('input[name=checkin][value=no]');
+    check(await page.isHidden('#checkinQ') && await page.isVisible('#keepShare') && await page.isHidden('#keepSum'), 'share offered, summary and check-ins not');
     await page.click('#confSend');
     await page.waitForSelector('#send:not([hidden])');
     await page.waitForFunction(() => !document.querySelector('#toDone').disabled && window.__gis.revoked.length > 0, null, { timeout: 30000 });
@@ -542,7 +543,7 @@ async function storageEmpty(page) {
     await page.waitForSelector('#liveDone:not([hidden])', { timeout: 60000 });
     await page.click('#toReview');
     await page.click('#toConfirm');
-    await page.check('input[name=checkin][value=no]');
+    
     await page.click('#confSend');
     await page.waitForSelector('#folderAsk[open]', { timeout: 10000 });
     check(box.sent.length === 0, 'folder failed: nothing sent before asking');
