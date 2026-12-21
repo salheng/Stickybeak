@@ -23,6 +23,7 @@
     q = String(q || '');
     var tests = [];
     q = q.replace(/-in:(chats|drafts|spam|trash)/g, '');
+    q = q.replace(/-in:sent\b/g, function () { tests.push(function (m) { return !m.sent; }); return ''; });
     q = q.replace(/\bin:sent\b/g, function () { tests.push(function (m) { return m.sent; }); return ''; });
     q = q.replace(/\bin:anywhere\b/g, '');
     q = q.replace(/\bhas:attachment\b/g, function () { tests.push(function (m) { return (m.attachments || []).length > 0; }); return ''; });

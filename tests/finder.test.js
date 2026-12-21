@@ -394,7 +394,11 @@ test('check, never selected: staff who may have left, bulk-only senders, mailing
   assert.equal(c.status, 'check'); assert.match(c.reason, /government agency/);
   assert.equal(contact([{ from: 'Sam <sam.jones1987@gmail.com>' }]).status, 'blocked', 'a personal mailbox never written to');
   c = contact([{ from: 'Sam <samsplumbing@gmail.com>' }, { sent: true, to: 'samsplumbing@gmail.com' }]);
-  assert.deepEqual([c.status, c.email], ['check', 'samsplumbing@gmail.com']);
+  assert.deepEqual([c.status, c.email, c.personal], ['blocked', '', true], 'a personal mailbox is never offered, even one they wrote to');
+  for (const a of ['jo@bigpond.com', 'jo@icloud.com', 'jo@outlook.com.au', 'jo@hotmail.co.uk', 'jo@yahoo.co.nz', 'jo@live.com.au', 'jo@optusnet.com.au']) {
+    c = contact([{ from: 'Jo <' + a + '>' }, { sent: true, to: a }, { sent: true, to: a }]);
+    assert.deepEqual([c.status, c.email], ['blocked', ''], a);
+  }
 });
 
 test('a contact confirmed on the business\'s own page beats anything found in the mailbox', () => {
@@ -425,4 +429,13 @@ test('found by testing a varied made-up mailbox: hosted help desks are their own
   assert.equal(F.displayName(senders['parcelhelp.zendesk.com']), 'Parcel Help');
   assert.equal(contact([{ from: 'Clinic <reception2@eastclinic.example>' }]).status, 'ready');
   assert.equal(contact([{ from: 'Sale <sale2024@barn.example>' }]).status, 'check');
+});
+
+test('where a "wrong inbox" reply points: same business only, never a personal or no-reply address', () => {
+  const ctx = { from: 'kim.lee@agency.example', sentTo: 'kim.lee@agency.example', user: 'alex@gmail.com', domains: ['agency.example'] };
+  assert.deepEqual(F.redirectFor(['alex+stickybeak@gmail.com', 'kim.lee@agency.example', 'noreply@agency.example', 'reception@agency.example', 'privacy@agency.example'], ctx), { email: 'privacy@agency.example', same: true });
+  assert.deepEqual(F.redirectFor(['kim.lee.personal@gmail.com', 'jo@bigpond.com'], ctx), null, 'personal mailboxes are never suggested');
+  assert.deepEqual(F.redirectFor(['privacy@other-company.example'], ctx), { email: 'privacy@other-company.example', same: false }, 'another business is shown, not filled in');
+  assert.deepEqual(F.redirectFor(['help@agency.zendesk.com', 'admin@agency.example'], ctx), { email: 'admin@agency.example', same: true });
+  assert.equal(F.redirectFor([], ctx), null);
 });

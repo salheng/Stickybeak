@@ -651,6 +651,17 @@ async function storageEmpty(page) {
     await page.waitForFunction(() => document.querySelector('#checkGroups').textContent.includes('Found 1 email'));
     check((await sec('They say it’s deleted')).includes('Loopline'), 'check my inbox finds a reply outside the folder');
     check(await page.$('#checkGroups a[href*="example"]') === null, 'no links from replies made clickable');
+    // outcomes from the first real run: wrong inbox, a yes, a promise, nothing held
+    const wrong = await sec('Went to the wrong inbox');
+    check(wrong.includes('Boltshed Hardware') && wrong.includes('Nobody reads privacy@boltshed.example'), 'automatic reply to the plain address is found by its reference and sorted as wrong inbox');
+    check(wrong.includes('Send the request again to privacy.officer@boltshed.example'), 'the address in the reply, at the same business, is filled in');
+    const mf = await page.$$eval('#checkGroups article', a => { const r = a.find(x => x.querySelector('h3').textContent === 'Marlowe & Finch'); return r ? r.querySelector('textarea').value : ''; });
+    check(mf.includes('Yes, I confirm.') && (await sec('They need something')).includes('Marlowe & Finch'), '"are you sure?" gets a yes');
+    check((await sec('They said they will')).includes('Desk & Dot') && (await sec('They said they will')).includes('come back and we’ll ask them to'), 'a promise waits 30 days before asking for confirmation');
+    check((await sec('They hold nothing on you')).includes('Ticketmoth'), 'nothing held is its own finished group');
+    const th = await page.$$eval('#checkGroups article', a => { const r = a.find(x => x.querySelector('h3').textContent === 'Threadhouse Social'); return r ? r.querySelector('textarea').value : ''; });
+    check(th.includes('I’m not asking you to delete those early') && th.includes('delete or de-identify what’s left'), 'a legal-retention refusal gets the narrower ask');
+    await page.screenshot({ path: SHOTS + '/09b-check-outcomes.png', fullPage: true });
     await page.fill('#v2Name', 'Alex Nguyen');
     await page.click('#sendAll');
     check((await page.textContent('#checkErr')).includes('Help make Stickybeak better'), 'follow-ups wait for the share answer');
@@ -665,13 +676,17 @@ async function storageEmpty(page) {
     const hv = out.find(o => o.threadId === 'thread-harvestlane');
     check(hv && hv.inReplyTo === '<reply-harvestlane@harvestlane.example>' && hv.refs.includes('@mail.gmail.example>') && /^Re: /.test(hv.subject), 'follow-up in the same thread with threading headers');
     check(out.find(o => o.threadId === 'thread-sliceparade'), 'unclear reply answered in the original request thread');
-    check(new Set(out.map(o => o.threadId)).size === out.length, 'one follow-up per company: ' + out.map(o => o.threadId).join(','));
+    check(new Set(out.map(o => o.threadId || o.to)).size === out.length, 'one follow-up per company: ' + out.map(o => o.threadId).join(','));
     check(out.every(o => o.replyTo === 'alex.nguyen+stickybeak@example.com'), 'follow-ups: Reply-To is +stickybeak only (share no)');
     check(!out.some(o => o.threadId === 'thread-voltcave'), 'no chase-up before 7 days');
     const resent = out.find(o => o.to === 'info@harbourview-realty.example');
     check(resent && !resent.threadId && !resent.inReplyTo && /^Privacy request: please delete my personal information \[DB-/.test(resent.subject), 'bounced request sent again, new address, original subject');
+    const moved = out.find(o => o.to === 'privacy.officer@boltshed.example');
+    check(moved && !moved.threadId && /^Privacy request: .*\[DB-/.test(moved.subject), 'wrong-inbox request sent again to the address they gave');
+    check(out.find(o => o.threadId === 'thread-marlowefinch'), 'the yes goes in the same thread');
+    check(!out.some(o => o.threadId === 'thread-deskdot' || o.threadId === 'thread-ticketmoth'), 'nothing sent for a promise under 30 days or for nothing held');
     check((await page.textContent('#summaryBox2')).includes('Your Stickybeak update'), 'update summary built after access ends');
-    check(/Send all \(\d\)/.test(before), 'send all count: ' + before);
+    check(/Send all \(\d+\)/.test(before), 'send all count: ' + before);
     check((await page.textContent('#revokeBox2')).includes('access would end here'), 'second visit ends access (demo)');
     check(await page.isHidden('#checkActs'), 'send all cannot be pressed twice');
     check(await storageEmpty(page), 'second visit: nothing stored');

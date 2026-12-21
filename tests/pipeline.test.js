@@ -168,7 +168,8 @@ test('clear replies are sorted', () => {
 
 test('unclear or mixed replies are never sorted as deleted', () => {
   assert.equal(R('Thanks Alex, leave it with us.').status, 'unsure');
-  assert.equal(R('We have deleted your marketing profile, but we are required to retain your orders.').status, 'unsure');
+  assert.equal(R('We have deleted your account, but we are unable to delete your order history.').status, 'unsure');
+  assert.equal(R('We do not hold any account for you, and we are unable to delete records held by our partners.').status, 'unsure');
   assert.equal(R('Your data has been deleted once you verify your identity.').status, 'unsure');
 });
 
@@ -188,9 +189,73 @@ test('follow-ups never include ID and use the request reference', () => {
   assert.match(id, /rather not send copies of ID/);
   assert.match(id, /another way to confirm/);
   assert.doesNotMatch(id, /\b\d{13,19}\b|attached/i);
-  assert.match(DB.followUp('refused', KMART, USER, req), /how long you’ll keep it/);
+  assert.match(DB.followUp('refused', KMART, USER, req), /tell me roughly when that will be/);
   assert.match(DB.followUp('chase', KMART, USER, req), /I emailed you on 1 December 2026/);
   assert.equal(DB.daysSince('2026-12-01', Date.parse('2026-12-08T10:00:00Z')), 7);
+});
+
+/* ---------- outcomes seen in the first real run (18 to 21 Dec 2026) ---------- */
+
+test('automatic replies that mean nobody will act: left, unmonitored, wrong team', () => {
+  let r = R('Thank you for your email. I no longer work at Acme. Please contact hr@acme.example for assistance.', { subject: 'Automatic reply: Privacy request [DB-7K2Q9]' });
+  assert.deepEqual([r.status, r.kind, r.addresses], ['moved', 'left', ['hr@acme.example']]);
+  r = R('This mailbox is not monitored. Please visit https://acme.example/help/privacy to get in touch.', { headers: [{ name: 'Auto-Submitted', value: 'auto-replied' }] });
+  assert.deepEqual([r.status, r.kind, r.links], ['moved', 'unmonitored', ['https://acme.example/help/privacy']]);
+  r = R('Hi Alex, this is the careers inbox, so we are not the right team for this. Please send your request to privacy@acme.example.');
+  assert.deepEqual([r.status, r.kind], ['moved', 'wrong']);
+  assert.equal(R('I am out of office until 5 January and will reply on my return.').status, 'received', 'away is not gone');
+  assert.equal(R('This mailbox is not monitored. Your account has been deleted.').status, 'deleted', 'a real answer wins');
+});
+
+test('they hold nothing, they promised, they deleted but kept what the law requires', () => {
+  assert.equal(R('We have searched our records and we do not hold any personal information about you.').status, 'nothing');
+  assert.equal(R('We could not find an account. There is no record of you in our systems.').status, 'nothing');
+  assert.equal(R('We could not find an account under that email. Please provide the phone number you used.').status, 'needs', 'asking is not nothing');
+  assert.equal(R('Thanks Alex. Your account will be deleted within 30 days.').status, 'promised');
+  assert.equal(R('Your request has been submitted for deletion and will be actioned shortly.').status, 'promised');
+  const kept = R('We have deleted your account. We are required to retain your transaction records for 7 years.');
+  assert.deepEqual([kept.status, kept.kept], ['deleted', true]);
+  assert.equal(R('Your account has been closed. Please let us know... could you please complete our survey?').status, 'deleted', 'a polite closing line is not a request');
+});
+
+test('what they need: a yes, self-service, a form, details', () => {
+  assert.equal(R('Deleting your account is permanent. Please reply to confirm that you would like us to proceed.').need, 'confirm');
+  assert.equal(R('You can delete your account at any time in the app under Account Settings.').need, 'self');
+  assert.equal(R('We cannot delete your account until you verify your identity.').need, 'id', 'a refusal that only needs something is a need');
+  const r = R('To locate your account, please provide your date of birth and mobile number, and your membership number if you have one.');
+  assert.deepEqual([r.need, r.asked], ['info', ['Date of birth', 'Phone number', 'Account or member number']]);
+  const auto = R('This is an automated response. We need up to 30 days to respond. Your ticket number is 483920.', { headers: [{ name: 'Auto-Submitted', value: 'auto-replied' }] });
+  assert.deepEqual([auto.status, auto.ticket], ['received', '483920'], 'a ticket is still waiting, and its number is kept');
+});
+
+test('refusals: legal retention is told apart from a plain no', () => {
+  const law = R('As a licensed wagering operator we are required to retain customer records for 7 years under anti-money laundering laws, so we cannot delete your account.');
+  assert.deepEqual([law.status, law.law], ['refused', true]);
+  const no = R('Unfortunately we are unable to delete your information.');
+  assert.deepEqual([no.status, no.law], ['refused', false]);
+});
+
+test('follow-ups for the new outcomes', () => {
+  const req = { ref: 'DB-7K2Q9', date: '2026-12-01' };
+  const yes = DB.followUp('confirm', KMART, USER, req);
+  assert.match(yes, /Yes, I confirm\./); assert.match(yes, /close my account and delete my personal information/); assert.match(yes, /don’t need to check with me again/);
+  assert.match(DB.followUp('confirm', KMART, USER, req, { ask: 'strip' }), /keep the account open/);
+  const info = DB.followUp('info', KMART, USER, req, { asked: ['Date of birth', 'Phone number'], member: 'KM1' });
+  assert.match(info, /Name: Alex Nguyen\nEmail on the account: alex@example\.com\nMember number: KM1\nDate of birth: \[add this, or delete this line\]\nPhone number: \[add this/);
+  assert.equal(DB.hasBlanks(info), true);
+  assert.equal(DB.hasBlanks(DB.followUp('info', KMART, USER, req)), false, 'nothing asked for, nothing to fill in');
+  const law = DB.followUp('refused', KMART, USER, req, { law: true });
+  assert.match(law, /I’m not asking you to delete those early/); assert.match(law, /close my account/); assert.match(law, /de-identify what’s left/);
+  assert.doesNotMatch(DB.followUp('refused', KMART, USER, req, { law: true, ask: 'strip' }), /close my account/);
+  assert.match(DB.followUp('chase', KMART, USER, req, { ticket: '483920' }), /\(DB-7K2Q9, your reference 483920\)/);
+  assert.match(DB.followUp('promised', KMART, USER, req), /confirm it’s now done/);
+  assert.match(DB.followUp('self', KMART, USER, req), /do this from your side/);
+  for (const k of ['confirm', 'info', 'refused', 'promised', 'self', 'chase']) assert.doesNotMatch(DB.followUp(k, KMART, USER, req, { law: true, asked: ['Address'] }), /\u2014|licen[cs]e|passport/i, k);
+});
+
+test('the first request says yes up front, so nobody has to ask "are you sure?"', () => {
+  assert.match(DB.draft(KMART, [], 'delete', USER), /I confirm I want this done and I understand it's permanent/);
+  assert.doesNotMatch(DB.draft(KMART, [], 'strip', USER), /I confirm I want this done/);
 });
 
 test('the ask can be recovered from a sent subject', () => {
@@ -340,7 +405,7 @@ test('reference filters: one Gmail search per 25 references, well-formed refs on
   assert.ok(q.every(x => x.length < 500));
 });
 
-/* ---------- renamed from DeleteBot to Stickybeak on 21 Dec 2026 ---------- */
+/* ---------- renamed from Stickybeak to Stickybeak on 21 Dec 2026 ---------- */
 
 test('new requests use the +stickybeak reply address; summaries written under the old name still read', () => {
   assert.equal(DB.plusAddress('alex@example.com'), 'alex+stickybeak@example.com');

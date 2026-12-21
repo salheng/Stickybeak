@@ -7,8 +7,11 @@
  * Rules kept here:
  *  - The summary email is only trusted if Gmail's own Authentication-Results shows DKIM pass for our
  *    exact domain. Companies come from our own list; links and addresses in the summary are never used.
- *  - Only email sent to the +stickybeak address is searched. A company's inbox mail is only searched
- *    when the person presses "Check my inbox for this company".
+ *  - Only email sent to the +stickybeak address, or with one of our request references in its subject, is
+ *    searched. (Automatic replies go back to the plain address, not the +stickybeak one.) A company's
+ *    other inbox mail is only searched when the person presses "Check my inbox for this company".
+ *  - A request is only sent again to an address the person can see and change. One taken from a reply is
+ *    filled in for them only when it is at the same business; never a personal mailbox.
  *  - Links in replies are never opened. Reply text is only shown with textContent.
  *  - "Deleted" is never guessed. Unclear replies are shown to the person to decide.
  *  - One follow-up per company per visit, never sent twice.
@@ -26,14 +29,18 @@
   var SUMMARY_DOMAIN = DEMO ? 'stickybeak.example' : String(CFG.SUMMARY_DOMAIN || '').toLowerCase();
   var GROUPS = [
     ['needs', 'They need something', 'Answer with details we already have. We never send ID.'],
-    ['refused', 'They said no', 'Ask why, what they’re keeping and for how long.'],
+    ['moved', 'Went to the wrong inbox', 'An automatic reply said the person has left, nobody reads that mailbox, or another team handles it. Send the same request to the right address.'],
+    ['refused', 'They said no', 'Some businesses must keep records by law. Ask them to delete everything else, and the rest when the time is up.'],
     ['unsure', 'Not sure: you tell us', 'We couldn’t tell what these replies mean. Read them and choose.'],
+    ['promised', 'They said they will', 'They’ve agreed but haven’t confirmed it’s done. After 30 days we ask them to confirm.'],
     ['noreply', 'No reply yet', 'A polite chase-up, if it’s been at least 7 days.'],
     ['bounced', 'Didn’t arrive', 'The email bounced. The address may be out of date. Check the business’s website for a current one.'],
     ['deleted', 'They say it’s deleted', 'Nothing more to do. Keep their reply in case you need it.'],
+    ['nothing', 'They hold nothing on you', 'They looked and found no account or details. Nothing more to do.'],
     ['notsent', 'Not sent last time', 'These requests didn’t go out. Start again from the home page to send them.']
   ];
-  var STATUS_OPTIONS = [['deleted', 'They deleted it'], ['needs', 'They need something'], ['refused', 'They said no'], ['noreply', 'Still waiting']];
+  var STATUS_OPTIONS = [['deleted', 'They deleted it'], ['promised', 'They said they will'], ['nothing', 'They hold nothing'], ['needs', 'They need something'],
+    ['moved', 'Wrong inbox'], ['refused', 'They said no'], ['noreply', 'Still waiting']];
 
   var S, V, idx, byId = {};
 
@@ -227,13 +234,24 @@
     return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate();
   }
 
-  // Only email sent to the +stickybeak address.
+  // Email sent to the +stickybeak address, plus anything with one of our references in its subject: automatic
+  // replies ("I've left", "this mailbox isn't monitored") go back to the plain address and would be missed.
   function findReplies() {
     var since = V.requests.reduce(function (a, r) { return r.date < a ? r.date : a; }, '9999-12-31');
+    var tail = ' after:' + after(since);
     var was = DB.plusAddress(S.user.email, DB.OLD_TAG); // replies to requests sent under the old name
-    var q = '(to:' + V.plus + ' OR deliveredto:' + V.plus + ' OR to:' + was + ' OR deliveredto:' + was + ') after:' + after(since);
-    return S.gmail.search(q, 200).then(function (r) {
-      var i = 0, ids = r.ids;
+    var queries = ['(to:' + V.plus + ' OR deliveredto:' + V.plus + ' OR to:' + was + ' OR deliveredto:' + was + ')' + tail].concat(
+      DB.refFilterQueries(V.requests.map(function (r) { return r.ref; })).map(function (q) { return q + ' -in:sent -in:drafts' + tail; }));
+    var seen = {}, ids = [];
+    function gather(k) {
+      if (k >= queries.length || V.stopped) return Promise.resolve();
+      return S.gmail.search(queries[k], 200).then(function (r) {
+        r.ids.forEach(function (m) { if (!seen[m.id]) { seen[m.id] = true; ids.push(m); } });
+        return gather(k + 1);
+      }, function (err) { if (k === 0 || (err && err.code === 'stopped')) throw err; return gather(k + 1); });
+    }
+    return gather(0).then(function () {
+      var i = 0;
       function next() {
         if (i >= ids.length || V.stopped) return;
         step('Reading replies (' + (i + 1) + ' of ' + ids.length + ')', 0.55 + 0.4 * (i / ids.length));
@@ -255,7 +273,8 @@
         return S.gmail.read(ids[i++].id).then(function (m) {
           var ref = DB.refIn(m.subject) || DB.refIn(m.text);
           var req = ref && V.requests.filter(function (x) { return x.ref === ref; })[0];
-          if (req && !req.bounce) { req.bounce = { date: m.date }; V.bounces++; }
+          // A notice from before the request was last sent is about the old address, not the new one.
+          if (req && !req.bounce && !(req.sent && m.date < req.sent.date - 60000)) { req.bounce = { date: m.date }; V.bounces++; }
           return next();
         });
       }
@@ -284,41 +303,101 @@
 
   function classify(req) {
     if (req.status === 'failed') return { status: 'notsent' };
-    var replies = req.replies.slice().sort(function (a, b) { return b.date - a.date; });
+    // Replies from before the request was last sent belong to the old address.
+    var replies = req.replies.filter(function (m) { return !req.sent || m.date >= req.sent.date - 60000; })
+      .sort(function (a, b) { return b.date - a.date; });
     if (!replies.length && req.bounce) return { status: 'bounced' };
     if (!replies.length) return { status: 'noreply', received: false };
     // The newest reply that says something. An automatic "we got it" means still waiting.
+    var ticket = '';
     for (var i = 0; i < replies.length; i++) {
       var c = DB.classifyReply(replies[i]);
-      if (c.status !== 'received') return { status: c.status, need: c.need, reply: replies[i] };
+      ticket = ticket || c.ticket || '';
+      if (c.status !== 'received') { c.reply = replies[i]; c.ticket = c.ticket || ticket; return c; }
     }
-    return { status: 'noreply', received: true, reply: replies[0] };
+    return { status: 'noreply', received: true, reply: replies[0], ticket: ticket };
   }
 
+  function hostOf(addr) { var f = DB.parseFrom(addr); return f ? f.domain : ''; }
+  function sentTo(req) { var f = req.sent && DB.parseFrom(req.sent.to); return (f && f.email) || req.company.privacyEmail || ''; }
+  function personalBox(addr) { return !!addr && window.DBFind.isShared(String(addr).split('@')[1] || ''); }
+  // The member number the person gave in the request, so the business never has to ask for it again.
+  function memberIn(req) {
+    var m = req.sent && String(req.sent.text || '').match(/^Member number: ([^\r\n]{1,40})$/m);
+    return m ? DB.cleanHeader(m[1]) : '';
+  }
+  // Web addresses in a reply are only shown (never opened), and only when they're on the business's own site.
+  function ownLinks(req, res) {
+    var F = window.DBFind, home = {};
+    (req.company.domains || []).concat([hostOf(res.reply && res.reply.from), (sentTo(req).split('@')[1] || '')]).forEach(function (d) {
+      if (d && !F.isShared(d)) home[F.orgDomain(d)] = true;
+    });
+    return (res.links || []).filter(function (u) {
+      var h = (u.match(/^https:\/\/([a-z0-9.-]+)/i) || [])[1] || '';
+      return h && home[F.orgDomain(h.toLowerCase())];
+    }).slice(0, 2);
+  }
+  // Where a "wrong inbox" reply points. Our own listed privacy address first, then an address in the reply.
+  function suggest(req, res) {
+    var c = req.company, was = sentTo(req).toLowerCase();
+    if (!c.synthetic && c.privacyEmail && c.privacyEmail.toLowerCase() !== was) return { email: c.privacyEmail.toLowerCase(), same: true, listed: true };
+    return window.DBFind.redirectFor(res.addresses || [], { from: (DB.parseFrom(res.reply && res.reply.from) || {}).email, sentTo: was, user: S.user.email, domains: c.domains });
+  }
+  function redo(res) { return res.status === 'bounced' || res.status === 'moved'; }
+
   function draftFollow(req) {
-    var res = req.result, c = req.company, days = DB.daysSince(req.date);
-    req.follow = null; req.followOn = false; req.note = ''; req.formOnly = false; req.resend = false;
-    var member = '';
-    var opts = { noAccount: !!c.synthetic };
-    if (res.status === 'bounced') {
+    var res = req.result, c = req.company;
+    var last = req.sent ? isoDay(req.sent.date) : req.date; // a request sent again counts from the day it was re-sent
+    var days = DB.daysSince(last > req.date ? last : req.date);
+    req.follow = null; req.followOn = false; req.note = ''; req.formOnly = false; req.resend = false; req.oaic = false; req.links = [];
+    var opts = { noAccount: !!c.synthetic, member: memberIn(req), ticket: res.ticket || '', ask: req.ask };
+    if (redo(res)) {
+      if (res.status === 'moved') {
+        req.links = ownLinks(req, res);
+        if (req.newAddress === undefined) {
+          var sg = suggest(req, res);
+          req.suggested = sg;
+          req.newAddress = sg && sg.same ? sg.email : '';
+        }
+      }
       if (req.closed) { req.note = 'We couldn’t reach them. Nothing more to send.'; return; }
       if (req.newAddress && req.sent) { req.resend = true; req.follow = req.sent.text; req.followOn = true; }
       return;
     }
     if (req.missing && res.status === 'noreply') { req.note = 'We couldn’t find this request in your Sent mail, so we can’t chase it up from here.'; return; }
     if (res.status === 'needs') {
+      req.links = ownLinks(req, res);
       if (res.need === 'form' && c.requestFormUrl) { req.formOnly = true; req.follow = formText(req); return; }
-      req.follow = DB.followUp(res.need || 'info', c, S.user, req, { member: member, noAccount: opts.noAccount });
-      req.followOn = true;
+      opts.asked = res.asked || [];
+      req.follow = DB.followUp(res.need || 'info', c, S.user, req, opts);
+      req.followOn = res.need !== 'self';
+      if (res.need === 'confirm') req.note = 'They’re asking you to confirm before they go ahead. This reply says yes.';
+      else if (res.need === 'self') req.note = 'They say you can do this yourself in your account or app. That’s usually the quickest way. If you can’t sign in any more, tick the follow-up and we’ll ask them to do it.';
+      else if (res.need === 'info' && DB.hasBlanks(req.follow)) req.note = 'They asked for more details: ' + opts.asked.join(', ').toLowerCase() + '. Fill them in below, or delete any line you’d rather not give.';
+      else if (res.need === 'form') req.note = 'They pointed to a form. This asks them to handle it from your email instead.';
     } else if (res.status === 'refused') {
+      opts.law = !!res.law;
       req.follow = DB.followUp('refused', c, S.user, req, opts);
       req.followOn = true;
+      if (res.law) req.note = 'They say the law makes them keep some records. That can be true: lenders, banks and betting sites must keep records for years. This asks them to delete everything else now, and the rest when the time is up.';
+    } else if (res.status === 'promised') {
+      var since = res.reply ? Math.floor((Date.now() - res.reply.date) / DAY) : days;
+      if (since >= 30) { req.follow = DB.followUp('promised', c, S.user, req, opts); req.followOn = true; }
+      else req.note = 'They said they’ll do it. If they haven’t confirmed in ' + plural(30 - Math.max(since, 0), 'day', 'days') + ', come back and we’ll ask them to.';
+    } else if (res.status === 'deleted' && res.kept) {
+      req.note = 'They deleted what they could and say the law makes them keep some records for now.';
     } else if (res.status === 'noreply') {
       if (!c.privacyEmail) { req.formOnly = !!c.requestFormUrl; req.follow = req.formOnly ? formText(req) : null; req.note = req.formOnly ? 'They take requests through a web form.' : ''; return; }
-      if (days >= 7) { req.follow = DB.followUp('chase', c, S.user, req, opts); req.followOn = true; }
-      else req.note = 'It’s only been ' + plural(Math.max(days, 0), 'day', 'days') + '. You can chase them up after 7 days.';
+      // A business that gave a ticket number has it in a queue: give it two weeks before nudging.
+      var wait = res.received ? 14 : 7;
+      if (days >= wait) {
+        req.follow = DB.followUp('chase', c, S.user, req, opts);
+        req.followOn = !personalBox(sentTo(req));
+        if (!req.followOn) req.note = 'This went to a personal mailbox. We no longer send to those, so the chase-up isn’t selected.';
+      } else req.note = (res.received ? 'They’ve logged it' + (res.ticket ? ' (their reference ' + res.ticket + ')' : '') + '. ' : '') +
+        'It’s only been ' + plural(Math.max(days, 0), 'day', 'days') + '. You can chase them up after ' + wait + ' days.';
     }
-    if ((res.status === 'refused' || res.status === 'noreply') && days >= 30) {
+    if ((res.status === 'refused' || res.status === 'noreply' || res.status === 'promised') && DB.daysSince(req.date) >= 30) {
       req.oaic = true;
     }
   }
@@ -332,7 +411,8 @@
 
   function render() {
     $('checkProgress').hidden = true;
-    V.requests.forEach(function (r) { r.result = r.result || classify(r); draftFollow(r); });
+    // A follow-up the person has typed into is left alone.
+    V.requests.forEach(function (r) { r.result = r.result || classify(r); if (!r.edited || !r.follow) draftFollow(r); });
     $('checkTitle').textContent = plural(V.requests.length, 'request', 'requests') + ' checked';
     $('checkLede').textContent = 'Here’s where each one is up to. Read the replies, check the follow-ups, then press Send all.';
     var box = clear($('checkGroups'));
@@ -378,7 +458,10 @@
         STATUS_OPTIONS.map(function (o) {
           return el('label', null, el('input', { type: 'radio', name: 'st-' + req.ref, value: o[0], checked: res.chosen && res.status === o[0],
             onchange: function () {
-              req.result = { status: o[0], need: o[0] === 'needs' ? 'info' : '', reply: res.reply, chosen: true };
+              // Their choice, keeping what the reply itself contained (addresses, their reference, what they asked for).
+              req.result = { status: o[0], need: o[0] === 'needs' ? (res.need || 'info') : '', reply: res.reply, chosen: true, kind: o[0] === 'moved' ? (res.kind || 'other') : '',
+                addresses: res.addresses, links: res.links, ticket: res.ticket, asked: res.asked, law: res.law };
+              req.edited = false; req.newAddress = undefined;
               draftFollow(req); render();
             } }), el('span', { text: o[1] }));
         })));
@@ -386,21 +469,39 @@
     if (res.status === 'noreply' && !req.inboxChecked && !res.received) {
       row.append(el('button', { class: 'link', text: 'Check my inbox for this company', onclick: function () { checkInbox(req); } }));
     }
-    if (res.status === 'bounced') {
-      var aid = 'addr-' + req.ref, hint = el('small', { text: c.synthetic ? 'From your emails, so it may be out of date.' : 'The address on our list. Tell us if you find a newer one.' });
-      row.append(el('p', { class: 'meta', text: 'Your email to ' + (c.privacyEmail || 'them') + ' came back undelivered on ' + A.formatDate(isoDay(req.bounce.date)) + '.' }));
+    if (redo(res)) {
+      var moved = res.status === 'moved', sg = moved ? req.suggested : null, was = sentTo(req) || 'them';
+      var aid = 'addr-' + req.ref, hint = el('small', { text:
+        moved ? (sg && sg.listed ? 'Their privacy address, from their own privacy page.' :
+          sg && sg.same ? 'This address was in their reply. Check it against the reply before sending.' :
+          sg ? 'Their reply mentions ' + sg.email + ', which is at a different web address. Type it in only if you’re sure it’s theirs.' :
+          'Their reply didn’t give another address. Look for “privacy” at the bottom of their website.') :
+        c.synthetic ? 'From your emails, so it may be out of date.' : 'The address on our list. Tell us if you find a newer one.' });
+      row.append(el('p', { class: 'meta', text: moved ?
+        (res.kind === 'left' ? 'The person at ' + was + ' has left, so nobody will act on your request there.' :
+          res.kind === 'wrong' ? was + ' isn’t the team that handles this. They pointed somewhere else.' :
+          res.kind === 'other' ? 'Your request needs to go somewhere other than ' + was + '.' :
+          'Nobody reads ' + was + ', so your request won’t be acted on there.') :
+        'Your email to ' + (c.privacyEmail || 'them') + ' came back undelivered on ' + A.formatDate(isoDay(req.bounce.date)) + '.' }));
+      if (moved && !c.synthetic && c.requestFormUrl) row.append(el('div', { class: 'btnrow' },
+        el('a', { class: 'btn sm', href: c.requestFormUrl, target: '_blank', rel: 'noreferrer', text: 'Open their web form' }),
+        req.sent ? A.copyBtn('Copy text to paste', req.sent.text) : ''));
       if (!req.closed && req.sent) {
         row.append(el('div', { class: 'field' }, el('label', { for: aid, text: 'Send it again to a new address' }),
           el('input', { id: aid, type: 'email', maxlength: 120, autocomplete: 'off', value: req.newAddress || '', disabled: !!V.followSent[req.ref],
             onchange: function (e) {
               var v = DB.cleanHeader(e.target.value).toLowerCase();
               if (v && (!DB.isEmail(v) || window.DBFind.isNoReply(v))) { hint.textContent = 'Use a real address that a person reads, not a no-reply one.'; return; }
+              if (v && v === sentTo(req).toLowerCase()) { hint.textContent = 'That’s the address it already went to.'; return; }
               req.newAddress = v; draftFollow(req); setTimeout(render, 0);
             } }), hint));
       }
       row.append(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !!req.closed, disabled: !!V.followSent[req.ref],
         onchange: function (e) { req.closed = e.target.checked; draftFollow(req); setTimeout(render, 0); } }), el('span', { text: 'They’ve closed or been sold' })));
     }
+    (req.links || []).forEach(function (u) {
+      row.append(el('p', { class: 'meta' }, 'Their reply points to their own site: ', el('code', { text: u }), ' ', A.copyBtn('Copy', u)));
+    });
     if (req.inboxNote) row.append(el('p', { class: 'meta', text: req.inboxNote }));
     if (req.note) row.append(el('p', { class: 'meta', text: req.note }));
     if (req.oaic) row.append(el('p', { class: 'meta' }, 'It’s been over 30 days. If they refuse or ignore you, you can complain to the ',
@@ -471,6 +572,12 @@
     if (!list.length || (V.queue && V.queue.running)) return;
     if (!S.user.name) { $('checkErr').textContent = 'Add your name first, so the follow-ups are signed.'; var n = $('v2Name'); if (n) n.focus(); return; }
     if (A.needShareChoice($('checkShare'))) { $('checkErr').textContent = 'Please answer “Help make Stickybeak better?” first.'; return; }
+    var blank = list.filter(function (r) { return !r.resend && DB.hasBlanks(r.follow); })[0];
+    if (blank) {
+      $('checkErr').textContent = 'The reply to ' + blank.company.name + ' still has a line marked “[add this…]”. Fill it in or delete the line, then send.';
+      var ta = $('fu-' + blank.ref); if (ta) ta.focus();
+      return;
+    }
     var items = list.map(function (req) {
       var t = req.resend ? { threadId: '', inReplyTo: '', references: '' } : threadInfo(req);
       var test = DEMO ? null : DB.testRecipient(CFG.TEST_RECIPIENT, S.user.email);
@@ -534,7 +641,7 @@
   }
 
   // The update summary: where each request is up to, with the original references and dates.
-  var UPDATE_STATUS = { deleted: 'deleted', needs: 'needs', refused: 'refused', noreply: 'noreply', unsure: 'noreply', bounced: 'noreply' };
+  var UPDATE_STATUS = { deleted: 'deleted', nothing: 'deleted', needs: 'needs', refused: 'refused', noreply: 'noreply', unsure: 'noreply', bounced: 'noreply', moved: 'noreply', promised: 'noreply' };
   function updatePayload() {
     var items = V.requests.filter(function (r) { return r.status !== 'failed' && r.result && UPDATE_STATUS[r.result.status]; }).map(function (r) {
       var o = { ref: r.ref, ask: r.ask === 'strip' ? 'strip' : 'delete', date: r.date, status: UPDATE_STATUS[r.result.status] };

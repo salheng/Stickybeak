@@ -30,7 +30,7 @@
     'tutanota.com', 'yandex.com', 'qq.com', '163.com', 'netspace.net.au', 'ozemail.com.au', 'people.net.au', 'adam.com.au'];
   function isShared(domain) {
     domain = String(domain || '').toLowerCase();
-    return SHARED.indexOf(domain) !== -1 || SHARED.indexOf(DB.baseDomain(domain)) !== -1;
+    return SHARED.indexOf(domain) !== -1 || SHARED.indexOf(DB.baseDomain(domain)) !== -1 || DB.isPersonal(domain);
   }
 
   // Help desks and shops hosted on someone else's web address: the business is the part in front
@@ -542,6 +542,7 @@
    * dir: { baseDomain: { name, privacyEmail, requestFormUrl } } from data/contacts.json. Optional.
    */
   var STALE = 2 * YEAR;
+  var PERSONAL_REASON = 'A personal mailbox, not a business address. We don\u2019t send requests to these. If you\u2019re sure it\u2019s the right place, type the address in yourself.';
   function contactFor(s, now, dir) {
     now = now || Date.now();
     function out(status, email, grade, reason, more) {
@@ -557,17 +558,15 @@
     var form = known && known.requestFormUrl ? known.requestFormUrl : '';
     var all = Object.keys(s.addresses || {}).filter(function (a) { return DB.isEmail(a); });
 
-    if (s.shared) {
-      var px = s.addresses[s.key];
-      if (px && px.sentTo > 0 && !isNoReply(s.key)) return out('check', s.key, 'A', 'A personal mailbox, not a business address. Only send if you know who reads it.');
-      return out('blocked', '', '', 'A personal mailbox you never wrote to.');
-    }
+    // Personal mailboxes (Gmail, Outlook, iCloud, Bigpond and so on) are never offered, even ones the person
+    // wrote to. The only way to send to one is to type it in on purpose.
+    if (s.shared || isShared(s.domain)) return out('blocked', '', '', PERSONAL_REASON, { personal: true });
     var plat = platformOf(s.domain) || (all.length && all.every(function (a) { return platformOf(a.split('@')[1]); }) ? platformOf(all[0].split('@')[1]) : null);
     if (plat) {
       return out('blocked', '', '', 'This came from ' + (plat.name ? plat.name + ', ' : '') + plat.words + ' that another business used to email you. ' +
         'The business itself holds your details, so write to them instead.', { platform: plat.name || plat.words });
     }
-    var live = all.filter(function (a) { return !isNoReply(a) && !isMachine(a) && !platformOf(a.split('@')[1]); });
+    var live = all.filter(function (a) { return !isNoReply(a) && !isMachine(a) && !platformOf(a.split('@')[1]) && !isShared(a.split('@')[1]); });
     if (!live.length) {
       return out('blocked', '', '', form ? 'They take privacy requests through a web form, not by email.' :
         all.length ? 'They only wrote from automatic addresses that nobody reads.' : 'No address found.', form ? { form: form } : null);
@@ -593,6 +592,34 @@
     if (isRole(best)) return out('ready', best, g, g === 'A' ? 'A shared mailbox you have written to.' : 'A shared mailbox at this business.', more);
     if (g === 'A' && seen && now - seen < STALE) return out('ready', best, g, 'An address you have written to.', more);
     return out('check', best, g, 'Not a general or privacy mailbox' + (seen ? ', last seen in ' + year(seen) : '') + '. The person may have left, or it may not reach the right team.', more);
+  }
+
+  /*
+   * A reply said the request went to the wrong place ("I've left", "nobody reads this mailbox", "ask our privacy team").
+   * Picks the address the reply points to, from the addresses in its text.
+   *   ctx: { from (who replied), sentTo (where the request went), user (the person's address), domains (the business's web addresses) }
+   * Returns { email, same } or null. same: it's at the same business as the address we wrote to or the one that replied,
+   * so it can be filled in for the person. Never a personal mailbox, a no-reply or tracking address, or another company's software.
+   */
+  function redirectFor(addresses, ctx) {
+    ctx = ctx || {};
+    var lower = function (x) { return String(x || '').toLowerCase(); };
+    var org = function (a) { return orgDomain(lower(a).split('@')[1] || ''); };
+    var me = lower(ctx.user).split('@'), myLocal = (me[0] || '').split('+')[0], myHost = me[1] || '';
+    var home = {};
+    [ctx.from, ctx.sentTo].forEach(function (a) { if (a && DB.isEmail(lower(a)) && !isShared(lower(a).split('@')[1])) home[org(a)] = true; });
+    (ctx.domains || []).forEach(function (d) { if (d) home[orgDomain(lower(d))] = true; });
+    var list = (addresses || []).map(lower).filter(function (a) {
+      if (!DB.isEmail(a)) return false;
+      var parts = a.split('@'), host = parts[1];
+      if (host === myHost && parts[0].split('+')[0] === myLocal) return false; // the person's own address, quoted back
+      if (a === lower(ctx.from) || a === lower(ctx.sentTo)) return false;      // the mailbox that just said no
+      return !isShared(host) && !isNoReply(a) && !isMachine(a) && !platformOf(host);
+    });
+    if (!list.length) return null;
+    function score(a) { return (home[org(a)] ? 1000 : 0) + (isPrivacyAddress(a) ? 400 : 0) + (isRole(a) ? 60 : 0) + (isMailHost(a.split('@')[1]) ? -80 : 0); }
+    var best = list.slice().sort(function (a, b) { return score(b) - score(a) || (a < b ? -1 : 1); })[0];
+    return { email: best, same: !!home[org(best)] };
   }
 
   /*
@@ -747,7 +774,7 @@
     SHARED: SHARED, isShared: isShared, parseList: parseList, senderKey: senderKey, partyKeys: partyKeys, queryFor: queryFor, hostsOf: hostsOf, isBulk: isBulk,
     isNoReply: isNoReply, isRole: isRole, docsIn: docsIn, addRecord: addRecord, displayName: displayName, nameFromDomain: nameFromDomain,
     TYPES: TYPES, TYPE_BY_ID: TYPE_BY_ID, typeOf: typeOf, statusOf: statusOf, personLike: personLike, judge: judge,
-    evidence: evidence, findLine: findLine, pickAddress: pickAddress, contactFor: contactFor, duplicates: duplicates, isMachine: isMachine, platformOf: platformOf, isMailHost: isMailHost, isPrivacyAddress: isPrivacyAddress, draftForgotten: draftForgotten, period: period,
+    evidence: evidence, findLine: findLine, pickAddress: pickAddress, contactFor: contactFor, redirectFor: redirectFor, orgDomain: orgDomain, duplicates: duplicates, isMachine: isMachine, platformOf: platformOf, isMailHost: isMailHost, isPrivacyAddress: isPrivacyAddress, draftForgotten: draftForgotten, period: period,
     breachIndex: breachIndex, breachFor: breachFor, tile: tile, SIGNALS: SIGNALS, STATE_REASON: STATE_REASON
   };
 });

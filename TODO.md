@@ -120,7 +120,8 @@ Last run: 108 unit tests, 229 browser checks, all passing (`node --test tests/*.
 The first real run sent 180 emails; about 48 went to addresses nobody reads (no-reply, tracking codes, other companies' software, two personal Gmail boxes).
 - [x] `DBFind.contactFor`: every found business is ready, check (shown with the reason, never selected for the person) or blocked
 - [x] Blocks no-reply anywhere in the name, tracking and relay addresses, placeholder domains, and about 60 platform domains (recruiting, survey, mailing, booking software)
-- [x] Check, not selected: staff addresses not written to in 2 years, bulk-only senders, mail-sending hosts, government, personal mailboxes
+- [x] Check, not selected: staff addresses not written to in 2 years, bulk-only senders, mail-sending hosts, government
+- [x] Personal mailboxes (Gmail, Outlook, iCloud, Bigpond and so on, any country ending) are blocked, even ones the person wrote to. Typing the address in on purpose still works (21 Dec)
 - [x] Same business under two web addresses is offered once
 - [x] At most 25 emails per run (`MAX_EMAILS_PER_RUN`)
 - [x] `data/contacts.json`: 26 privacy contacts read on the organisations' own pages (recruiters, universities, lenders). Built by `tools/build-contacts.js` from `research/contacts-2026-12-18.json`
@@ -141,6 +142,18 @@ The first real run sent 180 emails; about 48 went to addresses nobody reads (no-
 - [x] LAUNCH-DRAFTS.md: contact address steps and text, host wording, brief and sample emails for the legal read
 - [ ] Remember past runs, so a second scan doesn't offer businesses already asked
 - [ ] Add the trystickybeak.com routes to wrangler.jsonc
+
+## 15. From the first real replies (18 to 21 Dec: 34 answers out of 179 sent)
+Outcomes: 8 deleted, 1 promised, 3 hold nothing, 2 refused, 4 need action, 4 ticket only, 12 automatic replies (left, unmonitored, wrong inbox), 23 bounced.
+- [x] Check my replies also searches by request reference, not only the +deletebot address: automatic replies go back to the plain address and were being missed
+- [x] New outcomes: wrong inbox (send again to the address in the reply, filled in only when it's at the same business), they said they will (ask for confirmation after 30 days), hold nothing, deleted but kept what the law requires
+- [x] New needs: "are you sure?" gets a yes; do-it-yourself; details they asked for are listed to fill in, and can't be sent with blanks
+- [x] Refusals citing the law get a narrower ask (close the account, delete the rest, delete what's kept when the time is up)
+- [x] First request says "I confirm I want this done", so nobody has to ask
+- [x] Ticket-only replies: chase after 14 days, quoting their ticket number
+- [ ] The word lists were written from the outcome counts, not the reply texts. Run the 34 real replies through Check my replies and fix any that sort wrongly
+- [ ] Bounces (23): still need a better address before sending, see section 13
+- [ ] Lawyer check of the new follow-up wordings
 
 ## Waiting on you
 - [ ] Microsoft app registration (Entra) and its client ID for MICROSOFT_CLIENT_ID
