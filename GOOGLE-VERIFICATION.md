@@ -76,7 +76,7 @@ The app does not request `gmail.compose` or `gmail.modify`.
 
 ### gmail.labels
 
-Used once, when the person presses Send, to create a label called "DeleteBot" so that
+Used once, when the person presses Send, to create a label called "Stickybeak" so that
 companies' replies are grouped in one place. The app creates this one label and does not
 read, rename or delete any other label.
 
@@ -84,7 +84,7 @@ read, rename or delete any other label.
 
 Used once, when the person presses Send, to create Gmail filters that apply the label above
 to replies and keep them out of the inbox: one filter for mail sent to the person's
-`+deletebot` address (the Reply-To on each request), and one for mail whose subject contains
+`+stickybeak` address (the Reply-To on each request), and one for mail whose subject contains
 the reference of a request the person sent. The app only creates these filters. It does not
 read or change any other setting, and tells the person how to remove the filters.
 
@@ -132,7 +132,7 @@ Google wants to see the consent screen, the client ID, and each scope in use. Re
 5. **Send (40 s).** Press Send. On Google's second screen, show the three permissions
    (`gmail.send`, `gmail.labels`, `gmail.settings.basic`) and accept. Show the emails sending.
    Say: "gmail.send sends each request the user reviewed, from their own address."
-6. **Folder (30 s).** Switch to Gmail. Show the sent request, the "DeleteBot" label, and
+6. **Folder (30 s).** Switch to Gmail. Show the sent request, the "Stickybeak" label, and
    Settings, Filters and blocked addresses with the two filters. Say: "gmail.labels made this
    label and gmail.settings.basic made these filters, so replies are grouped."
 7. **Disconnect (20 s).** Back on the site, show "Gmail access removed". Open

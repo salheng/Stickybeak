@@ -40,21 +40,21 @@ test('references look like DB-XXXXX, use unambiguous characters and are found in
 /* ---------- reply address ---------- */
 
 test('plus address is built from the normal address, including ones that already have a plus', () => {
-  assert.equal(DB.plusAddress('alex@gmail.com'), 'alex+deletebot@gmail.com');
-  assert.equal(DB.plusAddress('Alex.N@Gmail.com'), 'alex.n+deletebot@gmail.com');
-  assert.equal(DB.plusAddress('alex+shop@gmail.com'), 'alex+deletebot@gmail.com');
+  assert.equal(DB.plusAddress('alex@gmail.com'), 'alex+stickybeak@gmail.com');
+  assert.equal(DB.plusAddress('Alex.N@Gmail.com'), 'alex.n+stickybeak@gmail.com');
+  assert.equal(DB.plusAddress('alex+shop@gmail.com'), 'alex+stickybeak@gmail.com');
   assert.equal(DB.plusAddress('alex@gmail.com\r\nBcc: x@y.com'), '');
   assert.equal(DB.plusAddress('+x@gmail.com'), '');
 });
 
 test('Reply-To has the plus address, and our review address only when sharing is on', () => {
-  assert.deepEqual(DB.replyToList('alex@gmail.com', ''), ['alex+deletebot@gmail.com']);
-  assert.deepEqual(DB.replyToList('alex@gmail.com', 'replies@review.example'), ['alex+deletebot@gmail.com', 'replies@review.example']);
+  assert.deepEqual(DB.replyToList('alex@gmail.com', ''), ['alex+stickybeak@gmail.com']);
+  assert.deepEqual(DB.replyToList('alex@gmail.com', 'replies@review.example'), ['alex+stickybeak@gmail.com', 'replies@review.example']);
   const off = DB.buildMime('privacy@kmart.com.au', 's', 'b', { replyTo: DB.replyToList('alex@gmail.com', '') });
-  assert.match(off, /^Reply-To: alex\+deletebot@gmail\.com\r$/m);
+  assert.match(off, /^Reply-To: alex\+stickybeak@gmail\.com\r$/m);
   assert.doesNotMatch(off, /review/);
   const on = DB.buildMime('privacy@kmart.com.au', 's', 'b', { replyTo: DB.replyToList('alex@gmail.com', 'replies@review.example') });
-  assert.match(on, /^Reply-To: alex\+deletebot@gmail\.com, replies@review\.example\r$/m);
+  assert.match(on, /^Reply-To: alex\+stickybeak@gmail\.com, replies@review\.example\r$/m);
 });
 
 test('threading headers are added only when they are valid Message-IDs', () => {
@@ -123,31 +123,31 @@ test('summary round-trips and only uses names from our list', () => {
 });
 
 test('summary parser ignores unknown companies, odd lines and duplicates', () => {
-  const t = '--- DeleteBot list v1 ---\nDB-7K2Q9 kmart strip 2026-12-14 sent\nDB-7K2Q9 kmart strip 2026-12-14 sent\nDB-QQQQQ evil-co strip 2026-12-14 sent\n<a href=x>DB-RRRRR</a>\nDB-SSSSS coles delete 2026-12-14 sent https://evil.example\n--- end ---';
+  const t = '--- Stickybeak list v1 ---\nDB-7K2Q9 kmart strip 2026-12-14 sent\nDB-7K2Q9 kmart strip 2026-12-14 sent\nDB-QQQQQ evil-co strip 2026-12-14 sent\n<a href=x>DB-RRRRR</a>\nDB-SSSSS coles delete 2026-12-14 sent https://evil.example\n--- end ---';
   assert.deepEqual(DB.parseSummary(t, companies).map(x => x.ref), ['DB-7K2Q9']);
   assert.equal(DB.parseSummary('no block here', companies), null);
 });
 
 const H = (auth, from) => [
   ...(auth ? [{ name: 'Authentication-Results', value: auth }] : []),
-  { name: 'From', value: from || 'DeleteBot <summary@deletebot.example>' }
+  { name: 'From', value: from || 'Stickybeak <summary@stickybeak.example>' }
 ];
 
 test('summary is trusted only with Gmail DKIM pass for our exact domain', () => {
-  const D = 'deletebot.example';
-  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@deletebot.example header.s=s1 header.b=abc; spf=pass'), D), true);
-  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.d=deletebot.example'), D), true);
-  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=fail header.i=@deletebot.example'), D), false, 'dkim fail');
+  const D = 'stickybeak.example';
+  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@stickybeak.example header.s=s1 header.b=abc; spf=pass'), D), true);
+  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.d=stickybeak.example'), D), true);
+  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=fail header.i=@stickybeak.example'), D), false, 'dkim fail');
   assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@evil.example'), D), false, 'other domain signed');
-  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@deletebot.example.evil.com'), D), false, 'lookalike');
-  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@mail.deletebot.example'), D), false, 'subdomain is not exact');
-  assert.equal(DB.trustedSummary(H('evil.example; dkim=pass header.i=@deletebot.example'), D), false, 'not added by Gmail');
-  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@deletebot.example', 'DeleteBot <summary@evil.example>'), D), false, 'from another domain');
+  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@stickybeak.example.evil.com'), D), false, 'lookalike');
+  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@mail.stickybeak.example'), D), false, 'subdomain is not exact');
+  assert.equal(DB.trustedSummary(H('evil.example; dkim=pass header.i=@stickybeak.example'), D), false, 'not added by Gmail');
+  assert.equal(DB.trustedSummary(H('mx.google.com; dkim=pass header.i=@stickybeak.example', 'Stickybeak <summary@evil.example>'), D), false, 'from another domain');
   assert.equal(DB.trustedSummary(H(null), D), false, 'no results');
   // A faked header lower down is ignored: only Gmail's own, at the top, counts.
-  const faked = [{ name: 'Authentication-Results', value: 'mx.google.com; dkim=fail header.i=@deletebot.example' },
-    { name: 'Authentication-Results', value: 'mx.google.com; dkim=pass header.i=@deletebot.example' },
-    { name: 'From', value: 'summary@deletebot.example' }];
+  const faked = [{ name: 'Authentication-Results', value: 'mx.google.com; dkim=fail header.i=@stickybeak.example' },
+    { name: 'Authentication-Results', value: 'mx.google.com; dkim=pass header.i=@stickybeak.example' },
+    { name: 'From', value: 'summary@stickybeak.example' }];
   assert.equal(DB.trustedSummary(faked, D), false);
 });
 
@@ -317,8 +317,8 @@ test('test recipient: off when empty, a fixed address, or self = the signed-in a
   assert.equal(DB.testRecipient('', 'alex@example.com'), null);
   assert.equal(DB.testRecipient('  ', 'alex@example.com'), null);
   assert.equal(DB.testRecipient('tester@example.com', 'alex@example.com'), 'tester@example.com');
-  assert.equal(DB.testRecipient('self', 'alex@example.com'), 'alex+deletebot@example.com', 'lands in the DeleteBot folder like a reply');
-  assert.equal(DB.testRecipient(' SELF ', 'alex+shop@example.com'), 'alex+deletebot@example.com');
+  assert.equal(DB.testRecipient('self', 'alex@example.com'), 'alex+stickybeak@example.com', 'lands in the Stickybeak folder like a reply');
+  assert.equal(DB.testRecipient(' SELF ', 'alex+shop@example.com'), 'alex+stickybeak@example.com');
 });
 
 test('test recipient: self before sign-in is empty and can never be sent, so nothing falls through to a company', () => {
@@ -338,4 +338,16 @@ test('reference filters: one Gmail search per 25 references, well-formed refs on
   assert.equal(q.length, 2);
   assert.equal((q[0].match(/"DB-/g) || []).length, 25);
   assert.ok(q.every(x => x.length < 500));
+});
+
+/* ---------- renamed from DeleteBot to Stickybeak on 21 Dec 2026 ---------- */
+
+test('new requests use the +stickybeak reply address; summaries written under the old name still read', () => {
+  assert.equal(DB.plusAddress('alex@example.com'), 'alex+stickybeak@example.com');
+  assert.equal(DB.plusAddress('alex+shop@example.com', DB.OLD_TAG), 'alex+deletebot@example.com');
+  const made = DB.formatSummary(ITEMS, companies);
+  assert.match(made.text, /--- Stickybeak list v1 ---/);
+  const n = DB.parseSummary(made.text, companies).length;
+  assert.ok(n >= 1);
+  assert.equal(DB.parseSummary(made.text.replace('Stickybeak list v1', 'DeleteBot list v1'), companies).length, n, 'old marker still read');
 });

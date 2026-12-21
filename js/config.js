@@ -1,5 +1,5 @@
 /*
- * DeleteBot settings. This is the only file you should need to edit.
+ * Stickybeak settings. This is the only file you should need to edit.
  */
 window.DELETEBOT_CONFIG = Object.freeze({
   // >>> Paste your Google OAuth "Web application" client ID here. <<<
@@ -19,16 +19,16 @@ window.DELETEBOT_CONFIG = Object.freeze({
   SENDING_ENABLED: true,
 
   // For testing: if set, EVERY email goes here instead of the company.
-  // 'self' = the address you sign in with (its +deletebot form, so it lands in the DeleteBot folder).
+  // 'self' = the address you sign in with (its +stickybeak form, so it lands in the Stickybeak folder).
   // '' = emails go to the real companies.
   TEST_RECIPIENT: '',
 
   // The most emails one run will send. A burst from one mailbox, with bounces coming back, gets accounts limited.
   MAX_EMAILS_PER_RUN: 25,
 
-  // Limited mode: Gmail's "metadata" permission only. DeleteBot reads senders, subjects
+  // Limited mode: Gmail's "metadata" permission only. Stickybeak reads senders, subjects
   // and dates, never what's inside, and can't search. So: full scan only, no member
-  // numbers, no DeleteBot folder, and no "Check my replies". First visit only.
+  // numbers, no Stickybeak folder, and no "Check my replies". First visit only.
   LIMITED_MODE: false,
 
   // The scan has two steps. First, the companies on our list: one search each, then a few of their
@@ -37,7 +37,7 @@ window.DELETEBOT_CONFIG = Object.freeze({
   PER_COMPANY: 3,
 
   // >>> PLACEHOLDER. Our team's address for shared replies. Leave '' to hide the
-  // "Help make DeleteBot better?" question. Never a personal address.
+  // "Help make Stickybeak better?" question. Never a personal address.
   REVIEW_ADDRESS: '',
 
   // >>> PLACEHOLDER. Our small service for the summary and check-in emails, e.g.
@@ -45,7 +45,7 @@ window.DELETEBOT_CONFIG = Object.freeze({
   // Content-Security-Policy connect-src in index.html.
   SERVICE_URL: '',
   // >>> PLACEHOLDER. The domain our summary emails are sent and DKIM-signed from,
-  // e.g. 'deletebot.example'. Used to trust the summary on the next visit.
+  // e.g. 'stickybeak.example'. Used to trust the summary on the next visit.
   SUMMARY_DOMAIN: '',
 
   // How many of the most recent emails to look at.

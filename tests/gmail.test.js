@@ -145,8 +145,8 @@ test('search refuses to run in limited mode', async () => {
 
 test('ensureLabel reuses an existing label, case-insensitively', async () => {
   const calls = [];
-  const g = new GmailClient({ getToken: () => 'T', rate: 1000, fetch: async (url, init) => { calls.push(init.method + ' ' + url); return res(200, { labels: [{ id: 'L9', name: 'deletebot' }] }); } });
-  assert.deepEqual(await g.ensureLabel('DeleteBot'), { id: 'L9', created: false });
+  const g = new GmailClient({ getToken: () => 'T', rate: 1000, fetch: async (url, init) => { calls.push(init.method + ' ' + url); return res(200, { labels: [{ id: 'L9', name: 'stickybeak' }] }); } });
+  assert.deepEqual(await g.ensureLabel('Stickybeak'), { id: 'L9', created: false });
   assert.ok(!calls.some(c => c.startsWith('POST')));
 });
 
@@ -156,8 +156,8 @@ test('ensureLabel creates it when missing', async () => {
     if (init.method === 'POST') { posted = JSON.parse(init.body); return res(200, { id: 'L1' }); }
     return res(200, { labels: [{ id: 'INBOX', name: 'INBOX' }] });
   } });
-  assert.deepEqual(await g.ensureLabel('DeleteBot'), { id: 'L1', created: true });
-  assert.equal(posted.name, 'DeleteBot');
+  assert.deepEqual(await g.ensureLabel('Stickybeak'), { id: 'L1', created: true });
+  assert.equal(posted.name, 'Stickybeak');
 });
 
 test('ensureFilter reuses a matching filter or creates one that skips the inbox', async () => {
@@ -166,11 +166,11 @@ test('ensureFilter reuses a matching filter or creates one that skips the inbox'
     if (init.method === 'POST') { posted = JSON.parse(init.body); return res(200, { id: 'F2' }); }
     return res(200, { filter: existing });
   } });
-  const same = [{ id: 'F1', criteria: { to: 'alex+deletebot@gmail.com' }, action: { addLabelIds: ['L1'], removeLabelIds: ['INBOX'] } }];
-  assert.deepEqual(await mk(same).ensureFilter('alex+deletebot@gmail.com', 'L1'), { id: 'F1', created: false });
+  const same = [{ id: 'F1', criteria: { to: 'alex+stickybeak@gmail.com' }, action: { addLabelIds: ['L1'], removeLabelIds: ['INBOX'] } }];
+  assert.deepEqual(await mk(same).ensureFilter('alex+stickybeak@gmail.com', 'L1'), { id: 'F1', created: false });
   assert.equal(posted, null);
-  assert.deepEqual(await mk([]).ensureFilter('alex+deletebot@gmail.com', 'L1'), { id: 'F2', created: true });
-  assert.deepEqual(posted, { criteria: { to: 'alex+deletebot@gmail.com' }, action: { addLabelIds: ['L1'], removeLabelIds: ['INBOX'] } });
+  assert.deepEqual(await mk([]).ensureFilter('alex+stickybeak@gmail.com', 'L1'), { id: 'F2', created: true });
+  assert.deepEqual(posted, { criteria: { to: 'alex+stickybeak@gmail.com' }, action: { addLabelIds: ['L1'], removeLabelIds: ['INBOX'] } });
 });
 
 test('ensureQueryFilter reuses an identical search filter or creates one that skips the inbox', async () => {
@@ -193,7 +193,7 @@ test('no filters yet: Gmail answers 204 with no body, and both filters are still
     if (init.method === 'POST') { posted.push(JSON.parse(init.body)); return res(200, { id: 'F' + posted.length }); }
     return { ok: true, status: 204, headers: { get: () => null }, json: async () => { throw new SyntaxError('Unexpected end of JSON input'); } };
   } });
-  assert.deepEqual(await g.ensureFilter('alex+deletebot@gmail.com', 'L1'), { id: 'F1', created: true });
+  assert.deepEqual(await g.ensureFilter('alex+stickybeak@gmail.com', 'L1'), { id: 'F1', created: true });
   assert.deepEqual(await g.ensureQueryFilter('subject:("DB-7K2Q9")', 'L1'), { id: 'F2', created: true });
   assert.equal(posted.length, 2);
 });

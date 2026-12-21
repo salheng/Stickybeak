@@ -198,7 +198,7 @@ test('emails never contain card numbers, passwords, ID numbers or birth dates', 
   }
 });
 
-test('DeleteBot line is added only when switched on, once', () => {
+test('Stickybeak line is added only when switched on, once', () => {
   const b = DB.draft(KMART, facts({}), 'strip', USER, {});
   assert.ok(!b.includes(DB.TAG_LINE));
   const tagged = DB.withTag(b, true);

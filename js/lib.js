@@ -1,5 +1,5 @@
 /*
- * DeleteBot core logic. No DOM, no network. Tested in Node (tests/).
+ * Stickybeak core logic. No DOM, no network. Tested in Node (tests/).
  *
  * Everything that comes from an inbox is untrusted:
  *  - esc() before it goes into HTML
@@ -515,7 +515,7 @@
   /*
    * Test setting: where every email goes instead of the company. null means the setting is off.
    * 'self' means the signed-in address, so a test never needs a personal address in config.js. It uses the
-   * +deletebot form, so test emails land in the DeleteBot folder the way real replies do.
+   * +stickybeak form, so test emails land in the Stickybeak folder the way real replies do.
    * If 'self' is set but the address isn't known yet, this returns '', which buildMime refuses: never the company.
    */
   function testRecipient(setting, userEmail) {
@@ -604,15 +604,17 @@
   }
   function refIn(subject) { var m = String(subject || '').match(REF_RE); return m ? m[1] : ''; }
 
-  // alex@gmail.com -> alex+deletebot@gmail.com ; alex+shop@gmail.com -> alex+deletebot@gmail.com
+  // alex@gmail.com -> alex+stickybeak@gmail.com ; alex+shop@gmail.com -> alex+stickybeak@gmail.com
   function plusAddress(email, tag) {
     email = cleanHeader(email).toLowerCase();
     var at = email.lastIndexOf('@');
     if (at < 1 || !isEmail(email)) return '';
     var local = email.slice(0, at).split('+')[0];
     if (!local) return '';
-    return local + '+' + (tag || 'deletebot') + '@' + email.slice(at + 1);
+    return local + '+' + (tag || 'stickybeak') + '@' + email.slice(at + 1);
   }
+  // The site was called DeleteBot until 21 Dec 2026. Requests sent before then have this tag in their Reply-To.
+  var OLD_TAG = 'deletebot';
 
   function replyToList(userEmail, shareAddress) {
     var list = [plusAddress(userEmail)].filter(Boolean);
@@ -663,10 +665,10 @@
       return byId[it.companyId].name + '\n  Asked: ' + ASK_LABEL[it.ask] + '\n  Date: ' + it.date +
         '\n  Reference: ' + it.ref + '\n  Status: ' + (it.status === 'sent' ? 'Sent' : it.status === 'failed' ? 'Not sent' : 'Not sure it went');
     }).join('\n\n');
-    var block = '--- DeleteBot list v1 ---\n' + ok.map(summaryLine).join('\n') + '\n--- end ---';
+    var block = '--- Stickybeak list v1 ---\n' + ok.map(summaryLine).join('\n') + '\n--- end ---';
     return {
       subject: SUMMARY_SUBJECT,
-      text: SUMMARY_SUBJECT + '.\n\n' + human + '\n\nReplies go to your DeleteBot folder in Gmail. To check them, go to DeleteBot and press Check my replies.\n\n' + block + '\n',
+      text: SUMMARY_SUBJECT + '.\n\n' + human + '\n\nReplies go to your Stickybeak folder in Gmail. To check them, go to Stickybeak and press Check my replies.\n\n' + block + '\n',
       count: ok.length
     };
   }
@@ -676,7 +678,7 @@
   function parseSummary(text, companies) {
     var ids = {};
     companies.forEach(function (c) { ids[c.id] = true; });
-    var m = String(text || '').replace(/\r/g, '').match(/--- DeleteBot list v1 ---\n([\s\S]*?)\n--- end ---/);
+    var m = String(text || '').replace(/\r/g, '').match(/--- (?:Stickybeak|DeleteBot) list v1 ---\n([\s\S]*?)\n--- end ---/);
     if (!m) return null;
     var out = [], seen = {};
     m[1].split('\n').forEach(function (line) {
@@ -886,7 +888,7 @@
     buildMime: buildMime, rawForGmail: rawForGmail, b64url: b64url, mailtoHref: mailtoHref,
     PROVIDERS: PROVIDERS, providerFor: providerFor, composeHref: composeHref,
     SendQueue: SendQueue, choiceFromSubject: choiceFromSubject,
-    makeRef: makeRef, refIn: refIn, plusAddress: plusAddress, replyToList: replyToList, topFive: topFive,
+    makeRef: makeRef, refIn: refIn, plusAddress: plusAddress, OLD_TAG: OLD_TAG, replyToList: replyToList, topFive: topFive,
     formatSummary: formatSummary, parseSummary: parseSummary, trustedSummary: trustedSummary, SUMMARY_SUBJECT: SUMMARY_SUBJECT,
     classifyReply: classifyReply, followUp: followUp, reSubject: reSubject, daysSince: daysSince
   };

@@ -17,7 +17,7 @@
   var SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
   var LABELS_SCOPE = 'https://www.googleapis.com/auth/gmail.labels';
   var SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic';
-  var FOLDER = 'DeleteBot';
+  var FOLDER = 'Stickybeak';
   var MAX_RUN = CFG.MAX_EMAILS_PER_RUN || 25;
   var CHOICES = [['strip', 'Strip it back'], ['delete', 'Delete everything'], ['skip', 'Skip']];
   var STATE_TEXT = { keep: 'they keep it', gone: 'you ask them to delete it', maybe: 'they may have to keep it by law' };
@@ -250,7 +250,7 @@
   /* ---------- Share replies? Asked after sign-in on every visit, nothing pre-selected ---------- */
 
   // The demo uses a made-up address so the question can be tried.
-  var REVIEW = DEMO ? 'replies@deletebot.example' : String(CFG.REVIEW_ADDRESS || '').toLowerCase();
+  var REVIEW = DEMO ? 'replies@stickybeak.example' : String(CFG.REVIEW_ADDRESS || '').toLowerCase();
   var SHARE = null;
   if (!REVIEW || !DB.isEmail(REVIEW)) { SHARE = false; REVIEW = ''; }
   var shareBoxes = [];
@@ -1675,7 +1675,7 @@
   }
 
   /*
-   * Makes (or reuses) the DeleteBot label and two kinds of filter: one for mail sent to the +deletebot address
+   * Makes (or reuses) the Stickybeak label and two kinds of filter: one for mail sent to the +stickybeak address
    * (our Reply-To), and one per batch of references, for companies that answer the From address instead.
    * If the label or the first filter fails, asks before sending. A reference filter failing doesn't stop sending.
    */
@@ -1959,10 +1959,10 @@
     if (S.summaryCtx) paintSummaryBox(S.summaryCtx); else { $('summaryBox').hidden = false; clear($('summaryBox')).append(el('p', { text: 'Removing our ' + MAIL() + ' access first\u2026' })); }
     paintFinish();
     var hasFolder = S.mode === 'gmail' && S.folder && (S.folder.ok || S.folder.dry || S.folder.demo);
-    // No DeleteBot folder for Outlook, the picker or limited Gmail: replies land in the inbox.
-    $('watchHead').textContent = hasFolder ? 'Watch your DeleteBot folder' : 'Watch your inbox';
+    // No Stickybeak folder for Outlook, the picker or limited Gmail: replies land in the inbox.
+    $('watchHead').textContent = hasFolder ? 'Watch your Stickybeak folder' : 'Watch your inbox';
     $('watchText').textContent = hasFolder ?
-      'Replies skip your inbox. Check your DeleteBot folder, because some companies set a deadline to confirm. Allow about 30 days, then come back and press Check my replies.' :
+      'Replies skip your inbox. Check your Stickybeak folder, because some companies set a deadline to confirm. Allow about 30 days, then come back and press Check my replies.' :
       'Replies come straight to you. Allow about 30 days.' + (S.mode === 'gmail' && !LIMITED && !MS() ? ' Then come back and press Check my replies.' : '');
 
     var share = $('shareText');
@@ -1980,9 +1980,9 @@
     if (box.hidden) return;
     var plus = DB.plusAddress(S.user.email);
     if (f.dry) { box.append(el('p', { text: 'Sending was off, so no folder or filter was made in your Gmail.' })); return; }
-    if (f.demo) { box.append(el('p', { text: 'In the real thing, replies would go to a DeleteBot folder in your Gmail and skip your inbox.' })); return; }
-    if (!f.ok) { box.append(el('p', { text: 'We couldn\u2019t make your DeleteBot folder, so replies will come to your inbox.' })); return; }
-    box.append(el('p', null, el('strong', { text: 'Replies skip your inbox. ' }), 'Check your DeleteBot folder, because some companies set a deadline to confirm.'),
+    if (f.demo) { box.append(el('p', { text: 'In the real thing, replies would go to a Stickybeak folder in your Gmail and skip your inbox.' })); return; }
+    if (!f.ok) { box.append(el('p', { text: 'We couldn\u2019t make your Stickybeak folder, so replies will come to your inbox.' })); return; }
+    box.append(el('p', null, el('strong', { text: 'Replies skip your inbox. ' }), 'Check your Stickybeak folder, because some companies set a deadline to confirm.'),
       el('p', { text: (f.refsFiled > 0 ? 'Replies to your usual address go there too, if they keep the reference (like DB-7K2Q9) in the subject. ' : '') +
         'The filters keep working after we remove our access. To remove them: in Gmail, open Settings, then See all settings, then Filters and blocked addresses, and delete the filter for ' + plus +
         (f.refsFiled > 0 ? ' and the ones for your DB- references.' : '.') }));

@@ -17,16 +17,16 @@ export function summaryEmail(items, companies, siteUrl) {
     '<span style="color:#444;font-size:14px">' + escHtml(ASK[it.ask]) + ' &middot; ' + escHtml(it.date) + ' &middot; ' + escHtml(it.ref) + ' &middot; ' + escHtml(STATUS[it.status]) + '</span></td></tr>').join('');
   const html = WRAP('<h1 style="font-size:22px;margin:0 0 12px">' + escHtml(s.subject) + '</h1>' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + rows + '</table>' +
-    '<p style="font-size:15px;line-height:1.5">Replies go to your DeleteBot folder in Gmail. To check them, go to DeleteBot and press Check my replies.</p>' +
-    '<p><a href="' + escHtml(siteUrl) + '" style="display:inline-block;background:#111;color:#fff;padding:12px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Go to DeleteBot</a></p>' +
-    '<pre style="font-size:11px;color:#666;white-space:pre-wrap">' + escHtml(s.text.slice(s.text.indexOf('--- DeleteBot list v1 ---'))) + '</pre>');
+    '<p style="font-size:15px;line-height:1.5">Replies go to your Stickybeak folder in Gmail. To check them, go to Stickybeak and press Check my replies.</p>' +
+    '<p><a href="' + escHtml(siteUrl) + '" style="display:inline-block;background:#111;color:#fff;padding:12px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Go to Stickybeak</a></p>' +
+    '<pre style="font-size:11px;color:#666;white-space:pre-wrap">' + escHtml(s.text.slice(s.text.indexOf('--- Stickybeak list v1 ---'))) + '</pre>');
   return { subject: s.subject, text: s.text, html, count: s.count };
 }
 
 export function checkinEmail(day, siteUrl, unsubUrl) {
-  const subject = day === 7 ? 'It’s been a week. Have the companies replied?' : 'It’s been 30 days since your DeleteBot requests';
+  const subject = day === 7 ? 'It’s been a week. Have the companies replied?' : 'It’s been 30 days since your Stickybeak requests';
   const lead = day === 7 ? 'A week ago you asked some companies to delete your data. Some may have replied, and some set a deadline to confirm.' :
-    'It’s been 30 days since you asked companies to delete your data. If a company hasn’t replied, you can chase them up, and DeleteBot explains how to complain to the privacy regulator.';
+    'It’s been 30 days since you asked companies to delete your data. If a company hasn’t replied, you can chase them up, and Stickybeak explains how to complain to the privacy regulator.';
   const link = siteUrl + (siteUrl.includes('?') ? '&' : '?') + 'check';
   const text = lead + '\n\nCheck my replies: ' + link + '\n\n' + (day === 30 ? 'This is our last email. We’ve now deleted your email address from our list.\n\n' : '') +
     'Stop these emails: ' + unsubUrl + '\n';

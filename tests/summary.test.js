@@ -24,14 +24,14 @@ test('matches the template when some sent, one failed, with check-ins', () => {
     '  Tip: Marlowe & Finch also has a delete form, which may be faster: https://marlowe.example/delete',
     'FINISH THIS ONE YOURSELF\nTicket Central only takes requests through your account: https://ticketcentral.example/account',
     'Paste this: "Please close my account and delete all personal information you don’t legally need to keep."',
-    'THIS ONE DIDN’T SEND\nNorthside Home Loans: the email didn’t go through. Try again next time you visit DeleteBot.',
-    'WHAT HAPPENS NEXT\n- Replies go to the DeleteBot folder in your Gmail, not your inbox. Check it this week, as some businesses may set a deadline to confirm.',
+    'THIS ONE DIDN’T SEND\nNorthside Home Loans: the email didn’t go through. Try again next time you visit Stickybeak.',
+    'WHAT HAPPENS NEXT\n- Replies go to the Stickybeak folder in your Gmail, not your inbox. Check it this week, as some businesses may set a deadline to confirm.',
     '- If someone asks for ID, don’t send it straight away. Ask if they can confirm it’s you another way.',
     '- Some businesses may have to keep certain records by law. We asked them to tell you what they’re keeping and why.',
     '- We’ll check in on 21 December and 13 January.',
     'Check my replies: https://site.example/?check',
-    'We’ve removed our access to your Gmail, and we don’t keep this list. Save this email, because DeleteBot uses it to find your requests next time.',
-    'Your data. Your call.\nDeleteBot'
+    'We’ve removed our access to your Gmail, and we don’t keep this list. Save this email, because Stickybeak uses it to find your requests next time.',
+    'Your data. Your call.\nStickybeak'
   ]) assert.ok(t.includes(line), 'missing: ' + line);
   assert.ok(!/deleted your|we deleted|have been deleted/i.test(t), 'says asked, never deleted');
   assert.ok(!t.includes('Northside Home Loans |'), 'failed not counted as sent');
@@ -62,7 +62,7 @@ test('folder not set up, and access not removed', () => {
 test('update summary groups by reply and keeps the original references and dates', () => {
   const s = S.build({ ...base, kind: 'update', items: [
     { ...items[0], status: 'deleted' }, { ...items[1], status: 'needs' }, { ...items[2], status: 'refused' }, { ...items[3], status: 'noreply' }] });
-  assert.equal(s.subject, 'Your DeleteBot update');
+  assert.equal(s.subject, 'Your Stickybeak update');
   assert.ok(s.text.includes('DELETED\nBusiness | Sent | Reference\nHarbour Lane Real Estate | 14 Dec 2026 | DB-7K2Q9'));
   assert.ok(s.text.includes('NEEDS SOMETHING') && s.text.includes('REFUSED') && s.text.includes('NO REPLY YET'));
   const p = S.parse(s.text);

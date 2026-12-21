@@ -1,13 +1,13 @@
 /*
  * Stickybeak second visit: "Check my replies".
  * Signs in again with temporary access, finds the person's Stickybeak requests, finds replies sent to
- * their +deletebot address, sorts them with simple rules, drafts follow-ups, sends them in the same
+ * their +stickybeak address, sorts them with simple rules, drafts follow-ups, sends them in the same
  * thread, then removes our access and clears the page.
  *
  * Rules kept here:
  *  - The summary email is only trusted if Gmail's own Authentication-Results shows DKIM pass for our
  *    exact domain. Companies come from our own list; links and addresses in the summary are never used.
- *  - Only email sent to the +deletebot address is searched. A company's inbox mail is only searched
+ *  - Only email sent to the +stickybeak address is searched. A company's inbox mail is only searched
  *    when the person presses "Check my inbox for this company".
  *  - Links in replies are never opened. Reply text is only shown with textContent.
  *  - "Deleted" is never guessed. Unclear replies are shown to the person to decide.
@@ -23,7 +23,7 @@
   var DAY = 864e5;
   // The updated summary needs our service; hidden in a build without it.
   function serviceOn() { return !!DEMO || window.DBService.configured(); }
-  var SUMMARY_DOMAIN = DEMO ? 'deletebot.example' : String(CFG.SUMMARY_DOMAIN || '').toLowerCase();
+  var SUMMARY_DOMAIN = DEMO ? 'stickybeak.example' : String(CFG.SUMMARY_DOMAIN || '').toLowerCase();
   var GROUPS = [
     ['needs', 'They need something', 'Answer with details we already have. We never send ID.'],
     ['refused', 'They said no', 'Ask why, what they’re keeping and for how long.'],
@@ -104,7 +104,7 @@
       S.user.email = String(p.emailAddress || '').toLowerCase();
       V.plus = DB.plusAddress(S.user.email);
       A.setConn();
-      step('Looking for your DeleteBot summary', 0.1);
+      step('Looking for your Stickybeak summary', 0.1);
       return findSummary();
     }).then(function (summary) {
       step('Looking for your requests in Sent mail', 0.3);
@@ -113,10 +113,10 @@
       if (V.stopped) return;
       if (!V.requests.length) {
         A.revoke();
-        A.problem('We couldn’t find any Stickybeak requests', 'We didn’t find a DeleteBot summary or any Stickybeak requests in your Sent mail. We’ve disconnected Gmail.', 'If you sent them from a different Gmail address, sign in with that one.', 'Back to the start');
+        A.problem('We couldn’t find any Stickybeak requests', 'We didn’t find a Stickybeak summary or any Stickybeak requests in your Sent mail. We’ve disconnected Gmail.', 'If you sent them from a different Gmail address, sign in with that one.', 'Back to the start');
         return;
       }
-      step('Looking for replies in your DeleteBot folder', 0.55);
+      step('Looking for replies in your Stickybeak folder', 0.55);
       return findReplies().then(findBounces).then(function () {
         if (V.stopped) return;
         step('Done', 1);
@@ -218,8 +218,8 @@
       r.shared = !!(r.sent && A.review() && String(r.sent.replyTo || '').toLowerCase().indexOf(A.review()) !== -1);
       return r;
     });
-    var fake = V.fakeIgnored ? ' We ignored ' + plural(V.fakeIgnored, 'email', 'emails') + ' that looked like a DeleteBot summary but wasn’t from us.' : '';
-    $('checkSource').textContent = (V.source === 'summary' ? 'We found your DeleteBot summary.' : 'We didn’t find a summary we could trust, so we used your Sent mail.') + fake;
+    var fake = V.fakeIgnored ? ' We ignored ' + plural(V.fakeIgnored, 'email', 'emails') + ' that looked like a Stickybeak summary but wasn’t from us.' : '';
+    $('checkSource').textContent = (V.source === 'summary' ? 'We found your Stickybeak summary.' : 'We didn’t find a summary we could trust, so we used your Sent mail.') + fake;
   }
 
   function after(dateIso) {
@@ -227,10 +227,11 @@
     return d.getUTCFullYear() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCDate();
   }
 
-  // Only email sent to the +deletebot address.
+  // Only email sent to the +stickybeak address.
   function findReplies() {
     var since = V.requests.reduce(function (a, r) { return r.date < a ? r.date : a; }, '9999-12-31');
-    var q = '(to:' + V.plus + ' OR deliveredto:' + V.plus + ') after:' + after(since);
+    var was = DB.plusAddress(S.user.email, DB.OLD_TAG); // replies to requests sent under the old name
+    var q = '(to:' + V.plus + ' OR deliveredto:' + V.plus + ' OR to:' + was + ' OR deliveredto:' + was + ') after:' + after(since);
     return S.gmail.search(q, 200).then(function (r) {
       var i = 0, ids = r.ids;
       function next() {

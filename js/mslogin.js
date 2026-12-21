@@ -1,5 +1,5 @@
 /*
- * Microsoft sign-in for DeleteBot, in a pop-up. Authorisation code with PKCE, as Microsoft requires for
+ * Microsoft sign-in for Stickybeak, in a pop-up. Authorisation code with PKCE, as Microsoft requires for
  * browser apps. No client secret, no refresh token (we never ask for offline_access), nothing stored.
  *
  * The pop-up comes back to ms-done.html on our own site, a blank page with no script. This page
@@ -8,7 +8,7 @@
  *
  * Microsoft has no way for an app to cancel an access token early. It stops working on its own
  * (within 60 to 90 minutes). The app tells people this plainly and links to where they can
- * remove DeleteBot from their Microsoft account.
+ * remove Stickybeak from their Microsoft account.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -51,7 +51,7 @@
   var inFlight = null;
   function signIn(opts) {
     if (inFlight) { var busy = fail('busy'); busy.message = ''; return Promise.reject(busy); } // nothing to tell people
-    var popup = window.open('', 'deletebot-microsoft', 'width=520,height=680,menubar=no,toolbar=no');
+    var popup = window.open('', 'stickybeak-microsoft', 'width=520,height=680,menubar=no,toolbar=no');
     if (!popup) return Promise.reject(fail('popup_blocked'));
     try { popup.document.title = 'Microsoft sign-in'; } catch (e) { /* fine */ }
     var verifier = random(48), state = random(24), redirect = redirectUri();

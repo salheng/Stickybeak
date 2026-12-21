@@ -1,5 +1,5 @@
 /**
- * DeleteBot review mailbox: permanently delete every email older than 6 days, including from Bin and Spam.
+ * Stickybeak review mailbox: permanently delete every email older than 6 days, including from Bin and Spam.
  * Runs daily, so nothing is ever older than 7 days.
  *
  * Setup (in the review mailbox's own Google account, a Workspace mailbox used for nothing else):
