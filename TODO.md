@@ -136,7 +136,8 @@ The first real run sent 180 emails; about 48 went to addresses nobody reads (no-
 - [x] Summary email, check-ins and shared replies are hidden until the service exists (SERVICE_URL, REVIEW_ADDRESS)
 - [x] Privacy policy and terms match the site: both reply filters, forgotten businesses, Cloudflare, Have I Been Pwned
 - [x] GOOGLE-VERIFICATION.md: scope justifications, consent screen fields, video script
-- [ ] Google verification: verify the domain in Search Console, fill the consent screen, record the video, submit
+- [x] Google verification submitted 21 Dec (domain verified, consent screen, video, app published to production)
+- [ ] Google verification: answer the reviewer's emails; decide on the CASA security assessment if they require it
 - [ ] Privacy policy: contact address, Cloudflare log retention, remove the "Draft" banner after the legal read
 - [x] Gmail folder, reply address (+stickybeak) and summary renamed to Stickybeak; old +deletebot replies and old summaries still read
 - [x] LAUNCH-DRAFTS.md: contact address steps and text, host wording, brief and sample emails for the legal read
