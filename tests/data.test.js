@@ -8,7 +8,7 @@ const KEYS = ['id', 'name', 'type', 'domains', 'privacyEmail', 'privacyPolicyUrl
 test('every company follows the schema', () => {
   for (const c of list) {
     for (const k of KEYS) assert.ok(k in c, c.id + ' missing ' + k);
-    assert.ok(['email', 'web form', 'in account'].includes(c.requestMethod), c.id);
+    assert.ok(['email', 'web form', 'in account', 'phone', 'post', null].includes(c.requestMethod), c.id);
     assert.ok(Array.isArray(c.domains) && c.domains.length, c.id);
   }
 });
@@ -102,10 +102,31 @@ test('every local script and stylesheet link carries its current fingerprint (ru
   }
 });
 
-test('the list: 305 companies, each Australian or global, at least 180 with a privacy email', () => {
+test('the list: about 2,000 companies, each Australian or global, most with a privacy email', () => {
   assert.equal(list.filter(c => c.region === 'AU').length + list.filter(c => c.region === 'global').length, list.length);
-  assert.equal(list.length, 305);
-  assert.ok(list.filter(c => c.privacyEmail).length >= 180);
+  assert.ok(list.length >= 1990 && list.filter(c => c.region === 'AU').length >= 990);
+  assert.ok(list.filter(c => c.privacyEmail).length >= 1200);
+});
+
+test('ids people have already sent requests under are still on the list, in the same order at the top', () => {
+  const first = ['coles', 'kmart', 'target', 'the-good-guys', 'aldi'];
+  assert.deepEqual(list.slice(0, 5).map(c => c.id), first);
+  for (const id of ['bendigo-bank', 'boost-mobile', 'nrma', 'playstation', 'up-bank', 'amart', 'aami', 'st-george', 'pointsbet', 'moneyme', 'ticketmaster', 'seek', 'trip-com']) assert.ok(list.some(c => c.id === id), id);
+  for (const id of ['bendigo', 'boost', 'mynrma', 'sony-playstation', 'up', 'amart-furniture']) assert.ok(!list.some(c => c.id === id), id + ' is the research name for a company already here');
+});
+
+test('an address the research could not stand behind is kept apart and never sent to', () => {
+  const held = list.filter(c => c.uncheckedEmail);
+  assert.ok(held.length > 150);
+  for (const c of held) {
+    assert.equal(c.privacyEmail, null, c.id + ': a held address is never beside a used one');
+    assert.ok(['manual check', 'unconfirmed', 'wrong purpose', 'no source page'].includes(c.uncheckedWhy), c.id);
+  }
+  for (const c of list) if (c.privacyEmail) {
+    assert.doesNotMatch(c.privacyEmail.split('@')[0], /^(unsubscribe|complaints?|sales|feedback|marketing|no-?reply|donotreply)$/, c.id + ': ' + c.privacyEmail);
+    assert.equal(c.privacyEmail, c.privacyEmail.toLowerCase(), c.id);
+  }
+  for (const c of list) assert.ok(!('notes' in c) && !('problems' in c), c.id + ': research notes are not served');
 });
 
 test('no contact is used from research that still needs a manual check, unless we confirmed it ourselves since', () => {
@@ -117,7 +138,7 @@ test('contacts.json: every contact has an address, its own source page, a checke
   const main = {};
   list.forEach(c => (c.domains || []).forEach(d => { main[DB.baseDomain(d)] = c.id; }));
   const seen = {};
-  assert.ok(contacts.length >= 20);
+  assert.ok(contacts.length >= 5, 'most of the first 23 are on the main list now');
   for (const c of contacts) {
     assert.ok(c.name && DB.isEmail(c.privacyEmail), c.name);
     assert.match(c.sourceUrl, /^https:\/\//, c.name);
@@ -129,4 +150,18 @@ test('contacts.json: every contact has an address, its own source page, a checke
       assert.ok(!main[d], d + ' is already in the main company list as ' + main[d]);
     }
   }
+});
+
+test('logos: every company with a logo is in one of the two logo files, as a WebP data URI and nothing else', () => {
+  const first = require('../data/logos.json'), more = require('../data/logos-more.json');
+  const withLogo = list.filter(c => c.logo);
+  assert.ok(withLogo.length >= 1300);
+  for (const c of withLogo) {
+    const uri = first[c.id] || more[c.id];
+    assert.match(String(uri), /^data:image\/webp;base64,[A-Za-z0-9+\/=]+$/, c.id);
+    assert.match(c.logo.file, /^logos\/[a-z0-9-]+\.(png|svg)$/, c.id);
+    assert.equal(typeof c.logo.thirdParty, 'boolean', c.id);
+  }
+  assert.ok(Object.keys(first).length <= 305, 'the file loaded at the start stays small');
+  for (const id of Object.keys(first).concat(Object.keys(more))) assert.ok(list.some(c => c.id === id && c.logo), id + ' has no company');
 });

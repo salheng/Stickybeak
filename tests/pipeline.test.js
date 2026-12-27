@@ -12,13 +12,13 @@ const facts = info => DB.factsFor(KMART, Object.assign({ scanned: true }, info),
 
 test('first email asks for everything in one reply', () => {
   const b = DB.draft(KMART, facts({}), 'strip', USER, {});
-  assert.match(b, /If you need anything else from me, please ask for it all in one reply\./);
+  assert.match(b, /If you need anything else, please ask in one reply\./);
   assert.doesNotMatch(b, /guarantee|everything you need/i);
 });
 
 test('playbook extra lines are added, cleaned of control characters', () => {
   const b = DB.draft(KMART, facts({}), 'strip', USER, { extraLines: ['Please include my OnePass account.\u0007'] });
-  assert.match(b, /\n\nPlease include my OnePass account\.\n\nPlease also stop/);
+  assert.match(b, /\n\nPlease include my OnePass account\.\n\nPlease treat this email as my request/);
 });
 
 /* ---------- references ---------- */
@@ -103,7 +103,11 @@ test('subjects and follow-ups for businesses not on our list', () => {
   assert.equal(DB.subjectFor('delete', false, 'DB-7K2Q9', true), 'Privacy request: please delete my personal information [DB-7K2Q9]');
   assert.deepEqual(DB.choiceFromSubject('Privacy request: please delete my personal information [DB-7K2Q9]'), { choice: 'delete', guest: false });
   const f = DB.followUp('chase', { name: 'Harbourside Realty' }, { name: 'Alex', email: 'alex@example.com' }, { ref: 'DB-7K2Q9', date: '2026-12-01' }, { noAccount: true });
-  assert.ok(f.startsWith('Hi Harbourside Realty,\n') && f.includes('same email address we used before'));
+  assert.ok(f.startsWith('Hi Harbourside Realty,\n') && f.includes('the email address I used with you, alex@example.com,'));
+  for (const k of ['id', 'form', 'self', 'info', 'refused', 'chase', 'promised', 'confirm']) for (const law of [true, false]) {
+    const t = DB.followUp(k, { name: 'Harbourside Realty', synthetic: true, region: 'AU' }, USER, { ref: 'DB-7K2Q9', date: '2026-12-01' }, { noAccount: true, law });
+    assert.doesNotMatch(t, /Privacy Principle|OAIC|Information Commissioner/, k + ': no law or regulator named to a business that is not on our list');
+  }
 });
 
 /* ---------- summary ---------- */
@@ -186,10 +190,9 @@ test('follow-ups never include ID and use the request reference', () => {
   const req = { ref: 'DB-7K2Q9', date: '2026-12-01' };
   const id = DB.followUp('id', KMART, USER, req, { member: 'KM1' });
   assert.match(id, /DB-7K2Q9/);
-  assert.match(id, /rather not send copies of ID/);
-  assert.match(id, /another way to confirm/);
+  assert.match(id, /rather not send copies of ID documents, because you'd then hold more of my personal information, not less/);
+  assert.match(id, /Could you confirm it's me another way\? For example, send a code to this address/);
   assert.doesNotMatch(id, /\b\d{13,19}\b|attached/i);
-  assert.match(DB.followUp('refused', KMART, USER, req), /tell me roughly when that will be/);
   assert.match(DB.followUp('chase', KMART, USER, req), /I emailed you on 1 December 2026/);
   assert.equal(DB.daysSince('2026-12-01', Date.parse('2026-12-08T10:00:00Z')), 7);
 });
@@ -235,28 +238,76 @@ test('refusals: legal retention is told apart from a plain no', () => {
   assert.deepEqual([no.status, no.law], ['refused', false]);
 });
 
-test('follow-ups for the new outcomes', () => {
+test('each kind of reply gets its follow-up from EMAILS.md', () => {
   const req = { ref: 'DB-7K2Q9', date: '2026-12-01' };
+  const ids = [['id', {}, 'F1'], ['form', {}, 'F2a'], ['self', {}, 'F2b'], ['info', {}, 'F3'], ['refused', { law: true }, 'F4'], ['refused', {}, 'F5'],
+    ['chase', { auto: true }, 'F6'], ['resend', {}, 'F7'], ['chase', {}, 'F8'], ['promised', {}, 'F9'], ['confirm', {}, 'confirm']];
+  for (const [kind, opts, id] of ids) assert.equal(DB.followUpId(kind, opts), id);
   const yes = DB.followUp('confirm', KMART, USER, req);
-  assert.match(yes, /Yes, I confirm\./); assert.match(yes, /close my account and delete my personal information/); assert.match(yes, /don’t need to check with me again/);
-  assert.match(DB.followUp('confirm', KMART, USER, req, { ask: 'strip' }), /keep the account open/);
+  assert.match(yes, /Yes, I confirm\./); assert.match(yes, /close my account and delete my personal information/); assert.match(yes, /don't need to check with me again/);
+  assert.match(DB.followUp('confirm', KMART, USER, req, { ask: 'strip' }), /I want to keep my account open/);
+  assert.match(DB.followUp('form', KMART, USER, req), /My first email has everything your form asks for[\s\S]*treat 1 December 2026 as the date of my request\./);
+  assert.match(DB.followUp('self', KMART, USER, req), /I've now deleted my account in your settings\. Please confirm in writing that this also deletes the personal information held outside the account, such as identity check records and support history\./);
   const info = DB.followUp('info', KMART, USER, req, { asked: ['Date of birth', 'Phone number'], member: 'KM1' });
-  assert.match(info, /Name: Alex Nguyen\nEmail on the account: alex@example\.com\nMember number: KM1\nDate of birth: \[add this, or delete this line\]\nPhone number: \[add this/);
-  assert.equal(DB.hasBlanks(info), true);
-  assert.equal(DB.hasBlanks(DB.followUp('info', KMART, USER, req)), false, 'nothing asked for, nothing to fill in');
-  const law = DB.followUp('refused', KMART, USER, req, { law: true });
-  assert.match(law, /I’m not asking you to delete those early/); assert.match(law, /close my account/); assert.match(law, /de-identify what’s left/);
-  assert.doesNotMatch(DB.followUp('refused', KMART, USER, req, { law: true, ask: 'strip' }), /close my account/);
-  assert.match(DB.followUp('chase', KMART, USER, req, { ticket: '483920' }), /\(DB-7K2Q9, your reference 483920\)/);
-  assert.match(DB.followUp('promised', KMART, USER, req), /confirm it’s now done/);
-  assert.match(DB.followUp('self', KMART, USER, req), /do this from your side/);
-  for (const k of ['confirm', 'info', 'refused', 'promised', 'self', 'chase']) assert.doesNotMatch(DB.followUp(k, KMART, USER, req, { law: true, asked: ['Address'] }), /\u2014|licen[cs]e|passport/i, k);
+  assert.match(info, /The email address I used with you is alex@example\.com\. My member number is KM1\.\n\nIf you still can't find my details, please tell me exactly what else you need\. If you hold nothing about me, please confirm that in writing\./);
+  assert.doesNotMatch(info, /birth|\[/i, 'what they asked for is never added for the person');
+  assert.doesNotMatch(DB.followUp('info', KMART, USER, req), /member number/);
+  assert.match(DB.followUp('chase', KMART, USER, req, { auto: true, ticket: '483920' }), /I sent you a privacy request on 1 December 2026 \(DB-7K2Q9, your case number 483920\)\. I received your automatic reply but haven't heard anything since\./);
+  assert.match(DB.followUp('chase', KMART, USER, req), /with a privacy request \(DB-7K2Q9\) and haven't had a reply\./);
+  assert.match(DB.followUp('promised', KMART, USER, req), /Thanks for letting me know my account will be deleted \(DB-7K2Q9\)\.\n\nCould you please confirm in writing once it's done, and tell me whether you've kept anything, and why\?/);
+  for (const [k, o] of ids) if (k !== 'resend') {
+    const t = DB.followUp(k, KMART, USER, req, Object.assign({ asked: ['Address'], ticket: '483920', member: 'KM1' }, o));
+    assert.match(t, /^Hi Kmart privacy team,\n\n[\s\S]+\n\nThanks,\nAlex Nguyen$/, k);
+    assert.match(t, /DB-7K2Q9/, k + ' keeps the reference');
+    assert.match(t, /^[\x20-\x7e\n]+$/, k + ' is plain text');
+    assert.deepEqual(DB.checkEmail(DB.withTag(t)), [], k + ' passes the checks before sending');
+  }
 });
 
-test('the first request says yes up front, so nobody has to ask "are you sure?"', () => {
-  assert.match(DB.draft(KMART, [], 'delete', USER), /I confirm I want this done and I understand it's permanent/);
-  assert.doesNotMatch(DB.draft(KMART, [], 'strip', USER), /I confirm I want this done/);
+test('only F4 and F5, and only to Australian companies, mention the OAIC', () => {
+  const req = { ref: 'DB-7K2Q9', date: '2026-12-01' };
+  const OAIC = /If we can't resolve this, my next step is a complaint to the Office of the Australian Information Commissioner \(OAIC\)\./;
+  const au = byId('kmart'), global = companies.find(c => c.region === 'global' && c.segment === 'tech'), edu = companies.find(c => c.segment === 'gov_edu');
+  const f4 = DB.followUp('refused', au, USER, req, { law: true, ticket: '21234839' });
+  assert.match(f4, /\(DB-7K2Q9, your case number 21234839\)/);
+  assert.match(f4, /please tell me in writing:\n- which law, and which section, requires you to keep it\n- exactly what personal information you're keeping\n- the date you'll delete or de-identify it\n- that you've deleted everything else and stopped all marketing to me\n\n/);
+  assert.match(f4, /Under Australian Privacy Principle 11\.2, information you don't need must be destroyed or de-identified\. Please reply within 30 days\./);
+  assert.match(f4, OAIC);
+  const f5 = DB.followUp('refused', au, USER, req, { ask: 'strip' });
+  assert.match(f5, /To restate my request: please delete the personal information you hold about me, and stop all marketing to me\. I want to keep my account open\.\n\nYou haven't said why you can't do this\./);
+  assert.match(f5, OAIC);
+  assert.doesNotMatch(DB.followUp('refused', au, USER, req), /keep my account open/);
+  for (const law of [true, false]) {
+    const g = DB.followUp('refused', global, USER, req, { law });
+    assert.match(g, /\n\nPlease reply within one month\.\n\nThanks,/);
+    assert.doesNotMatch(g, /OAIC|Privacy Principle|30 days/);
+    const e = DB.followUp('refused', edu, USER, req, { law });
+    assert.doesNotMatch(e, /OAIC|Privacy Principle/, 'government and education: no regulator named');
+  }
+  for (const c of companies) for (const [k, o] of [['id', {}], ['form', {}], ['self', {}], ['info', {}], ['chase', {}], ['chase', { auto: true }], ['promised', {}], ['confirm', {}], ['resend', { why: 'bounce' }]]) {
+    const t = DB.followUp(k, c, USER, req, o);
+    assert.doesNotMatch(t.split('\n').slice(1).join('\n').split(c.name.replace(/\s*\([^()]*\)\s*$/, '')).join(''), /OAIC|Information Commissioner|complaint|lawyer|legal action|\bmedia\b|\breviews?\b/i, c.id + ' ' + k + ': no consequence is mentioned');
+  }
+  for (const c of companies) for (const law of [true, false]) {
+    const t = DB.followUp('refused', c, USER, req, { law });
+    assert.equal(OAIC.test(t), c.region === 'AU' && c.segment !== 'gov_edu', c.id);
+    assert.doesNotMatch(t.split('\n').slice(1).join('\n'), /lawyer|legal action|\bmedia\b|\breviews?\b/i, c.id);
+    assert.deepEqual(DB.checkEmail(DB.withTag(t)), [], c.id);
+  }
 });
+
+test('segments and company templates change the follow-ups they should', () => {
+  const req = { ref: 'DB-7K2Q9', date: '2026-12-01' };
+  const purpose = /If the records are kept under the AML\/CTF Act, please confirm they're used only for that purpose and not for marketing\./;
+  assert.match(DB.followUp('refused', byId('commbank'), USER, req, { law: true }), purpose);
+  assert.match(DB.followUp('refused', byId('pointsbet'), USER, req, { law: true }), /Please keep any self-exclusion in place\. If the records are kept under the AML\/CTF Act/);
+  assert.match(DB.followUp('refused', byId('moneyme'), USER, req, { law: true }), /Please confirm which records fall under the 7 years your policy mentions, and that everything else has been deleted\./);
+  assert.doesNotMatch(DB.followUp('refused', byId('kmart'), USER, req, { law: true }), purpose);
+  assert.match(DB.followUp('self', byId('seek'), USER, req), /such as my SEEK Pass verification records and applications shared with employers\./);
+  assert.match(DB.followUp('self', companies.find(c => c.segment === 'tech'), USER, req), /Please also confirm you've asked your advertising partners to delete my data\./);
+  assert.doesNotMatch(JSON.stringify(DB.templates()), /21234839|23521|310162|@/, 'no ticket numbers or addresses from real replies in the wording file');
+});
+
 
 test('the ask can be recovered from a sent subject', () => {
   assert.deepEqual(DB.choiceFromSubject(DB.subjectFor('strip', false, 'DB-7K2Q9')), { choice: 'strip', guest: false });
@@ -319,59 +370,125 @@ test('rules set many businesses at once, and never touch hand choices or sensiti
   assert.equal(ch('dating'), 'delete');
 });
 
-/* ---------- one go: emails shaped by each company's own privacy policy ---------- */
+/* ---------- emails by segment and company (data/templates.json) ---------- */
 
 const byId = id => companies.find(c => c.id === id);
 const draftFor = (id, choice, info) => { const c = byId(id); return DB.draft(c, DB.factsFor(c, Object.assign({ scanned: true }, info), USER), choice, USER, {}); };
 
-test('linked programs from the policy are named so one email covers them', () => {
-  assert.match(draftFor('coles', 'delete'), /\n\nPlease include any details you hold for me through Liquorland, First Choice Liquor, Vintage Cellars and Coles Online\.\n\n/);
-  assert.match(draftFor('myer', 'strip'), /through MYER one\./);
-  assert.doesNotMatch(draftFor('woolworths', 'delete'), /through Everyday Rewards/, 'already in the company name');
-  assert.doesNotMatch(draftFor('kmart', 'delete'), /Please include any details/);
-});
-
-test('linked programs never name another company on our list', () => {
-  const names = new Set(companies.map(c => c.name.toLowerCase()));
-  for (const c of companies) for (const a of c.playbook.alsoCovers) assert.ok(!names.has(a.toLowerCase()), c.id + ': ' + a);
-});
-
-test('what the policy says it must keep by law is named, and only that is kept', () => {
-  assert.match(draftFor('commbank', 'strip'), /I understand you may need to keep some records under anti-money laundering and tax law\. Please keep only what the law requires\./);
-  assert.match(draftFor('telstra', 'delete'), /customer details for 2 years after an account closes/);
-  assert.doesNotMatch(draftFor('coles', 'delete'), /I understand you may need to keep/);
-});
-
-test('a company with both an email and a form is asked to treat the email as the form request', () => {
-  assert.match(draftFor('ticketmaster', 'delete'), /please treat this email as that request/);
-  assert.doesNotMatch(draftFor('coles', 'delete'), /treat this email as that request/);
-});
-
-test('identity: a code or link to this address by default, never ID documents sent by us', () => {
-  assert.match(draftFor('coles', 'delete'), /please send a code or link to this email address rather than asking for ID documents\./);
-  assert.match(draftFor('tpg-telecom', 'delete'), /I can sign in to my account/);
-  assert.match(draftFor('zip', 'delete'), /please email first so I know the call is really from you\./);
-});
-
-test('every company email stays short enough for a mail link, with plain punctuation', () => {
+test('segments and templates on the list are ones the wording file has; no segment means the standard email', () => {
+  const T = DB.templates();
   for (const c of companies) {
-    for (const choice of ['strip', 'delete']) {
-      const b = DB.withTag(DB.draft(c, DB.factsFor(c, { scanned: true, member: 'AB123456', orders: 2, marketing: true, savedCard: true }, USER), choice, USER, {}), true);
-      const link = 'mailto:' + c.privacyEmail + '?subject=' + encodeURIComponent(DB.subjectFor(choice)) + '&body=' + encodeURIComponent(b);
-      assert.ok(link.length < 2000, c.id + ' ' + choice + ': mail link is ' + link.length + ' chars');
-      assert.doesNotMatch(b, /\u2014/, c.id + ': no em dashes');
-      assert.doesNotMatch(b, /passport|licen[cs]e|medicare|birth/i, c.id);
-    }
+    if (c.segment !== undefined) assert.ok(Object.keys(T.segments).includes(c.segment), c.id + ': ' + c.segment);
+    if (c.template) assert.ok(T.companies[c.template], c.id + ': ' + c.template);
+  }
+  assert.deepEqual(companies.filter(c => c.template).map(c => c.id + ' ' + c.template).sort(),
+    ['moneyme moneyme-records', 'pointsbet pointsbet-amlctf', 'seek seek-account', 'ticketmaster ticketmaster-form', 'trip-com tripcom-dpo']);
+  assert.ok(companies.filter(c => c.segment).length > 1700 && companies.slice(0, 305).every(c => c.segment), 'the first 305 all have one');
+  assert.equal(byId('duolingo').segment, 'gov_edu');
+  assert.equal(byId('seek').segment, 'recruitment');
+  assert.equal(byId('twitch').segment, 'tech');
+});
+
+test('each segment changes the identifier, the list, the kept-by-law paragraph and the extra line', () => {
+  const m = { member: 'AB123456' };
+  const bank = draftFor('commbank', 'strip', m);
+  assert.match(bank, /My customer number is AB123456\./);
+  assert.match(bank, /\n- marketing and profiling data, including data shared with related companies\n/);
+  assert.match(bank, /\n\nI understand you must keep some records under the AML\/CTF Act\. Please tell me which records, under which section, and the date you'll delete each\. Please delete everything else\.\n\n/);
+  assert.doesNotMatch(bank, /If a law requires you/, 'the segment paragraph replaces the standard one');
+  const telco = draftFor('telstra', 'strip', m);
+  assert.match(telco, /metadata under data retention law and billing records for tax/);
+  assert.match(telco, /\n\nPlease don't disconnect any active service because of this request\.\n\n/);
+  const shop = draftFor('coles', 'delete', m);
+  assert.match(shop, /My member number is AB123456\./);
+  assert.match(shop, /including:\n- my purchase history linked to my loyalty profile\n- my marketing and customer profiles\n/);
+  assert.match(shop, /Please remove my name and contact details from anything you keep\./);
+  const bet = draftFor('pointsbet', 'strip', m);
+  assert.doesNotMatch(bet, /AB123456/, 'betting: a username if we have one, never a guessed number');
+  assert.match(bet, /\n\nPlease keep any self-exclusion in place\.\n\n/);
+  assert.match(bet, /under the AML\/CTF Act and your licence/);
+  const health = draftFor('nib', 'strip', m);
+  assert.match(health, /\n\nPlease don't share my health information while handling this\.\n\n/);
+  assert.match(DB.draft(companies.find(c => c.type === 'DNA testing'), [], 'delete', USER, { closeOk: true }), /\n- marketing and app usage data\n- any test samples and results you no longer need\n/);
+  const air = draftFor('qantas', 'delete', m);
+  assert.match(air, /My frequent flyer or member number is AB123456\./);
+  assert.match(air, /\n- my saved traveller profiles and preferences\n- copies of travel documents you hold\n/);
+  const jobs = draftFor('seek', 'delete');
+  assert.match(jobs, /\n- my CV and cover letters\n- notes, references and test results about me\n- my profile in your candidate system\n/);
+  assert.match(jobs, /\n\nIf you sent my CV to employers, please tell me which ones\.\n\n/);
+  const tech = draftFor('meta', 'delete');
+  assert.match(tech, /\n- my advertising profile and interest data\n- data shared with advertising partners\n- data held by your related apps and services\n/);
+  assert.match(tech, /\n\nPlease also delete data held outside my account\.\n\n/);
+  assert.match(tech, /If a law requires you to keep some records/, 'tech keeps the standard paragraph');
+  const edu = draftFor('duolingo', 'delete', m);
+  assert.match(edu, /My student or client number is AB123456\./);
+  assert.match(edu, /\n\nPlease handle this under the privacy law that applies to you\.\n\n/);
+  assert.doesNotMatch(edu, /Privacy Principle|EU and UK/);
+  assert.match(DB.draft(byId('equifax-au'), [], 'delete', USER, { closeOk: true }), /I'm not asking you to remove accurate credit information\./);
+});
+
+test('the law line: APP 11.2 to Australian companies only, EU and UK rights to Global ones, nothing else cited', () => {
+  for (const c of companies) for (const choice of ['strip', 'delete']) {
+    const b = draftFor(c.id, choice, { member: 'AB123456' });
+    const app = /I'm making this request under Australian Privacy Principle 11\.2\./.test(b), eu = /Please apply the same deletion rights you give your EU and UK users, on the same timeline\./.test(b);
+    assert.equal(app, c.region === 'AU' && c.segment !== 'gov_edu', c.id + ' APP 11.2');
+    assert.equal(eu, c.region === 'global' && c.segment !== 'gov_edu', c.id + ' EU and UK');
+    assert.match(b, c.region === 'AU' ? /within 30 days/ : /within one month/, c.id);
+    if (c.region !== 'AU') assert.doesNotMatch(b, /AML\/CTF|data retention law|OAIC|Privacy Act/, c.id + ': no Australian law cited to a Global company');
+    assert.doesNotMatch(b, /OAIC|Information Commissioner/, c.id + ': the first email names no regulator');
   }
 });
+
+test('sensitive companies: closing the account is only asked for with the tick', () => {
+  const bank = byId('commbank');
+  const f = DB.factsFor(bank, { scanned: true, member: 'AB123456' }, USER);
+  const noTick = DB.draft(bank, f, 'delete', USER, {});
+  assert.match(noTick, /\n\nPlease delete my marketing data, old contact details and anything else you aren't required to keep\. I'm not asking you to close my account\.\n\n/);
+  assert.doesNotMatch(noTick, /Please close my account|including:/);
+  assert.match(DB.draft(bank, f, 'delete', USER, { closeOk: true }), /\n\nPlease close my account and delete all the personal information you hold about me, including:\n/);
+  assert.equal(DB.askFor(bank, 'delete', false), 'strip', 'so the subject never says "close my account" without the tick');
+  assert.equal(DB.askFor(bank, 'delete', true), 'delete');
+  assert.equal(DB.askFor(byId('kmart'), 'delete', false), 'delete');
+  for (const c of companies.filter(x => x.sensitive)) assert.doesNotMatch(DB.draft(c, DB.factsFor(c, { scanned: true }, USER), 'delete', USER, {}), /close my account and delete/, c.id);
+});
+
+test('every company on the list: first emails pass the checks before sending, with or without the tick', () => {
+  let n = 0;
+  for (const c of companies) for (const choice of ['strip', 'delete']) for (const closeOk of [false, true]) for (const guest of [false, true]) {
+    const body = DB.draft(c, DB.factsFor(c, { scanned: true, member: 'AB123456', orders: 2, marketing: true, savedCard: true }, USER), choice, USER, { closeOk, guest });
+    const b = DB.withTag(body);
+    assert.deepEqual(DB.checkEmail(b), [], c.id + ' ' + choice);
+    assert.ok(DB.wordCount(body) <= 180, c.id + ' ' + choice + ': ' + DB.wordCount(body) + ' words');
+    assert.ok(b.endsWith('\nAlex Nguyen\n\nThis request was sent with Stickybeak.'), c.id);
+    assert.doesNotMatch(b.split('\n').slice(1).join('\n'), /[^\x20-\x7e\n]/, c.id + ': plain text after the greeting, no em dashes or curly quotes');
+    assert.doesNotMatch(b.split('\n')[0], /[()\u2014]/, c.id + ': the greeting uses the short name');
+    assert.match(b, /Please treat this email as my request, even if you usually use a form\. To confirm it's me, please send a code to this address rather than asking for ID\./, c.id);
+    assert.doesNotMatch(b.split('\n').slice(1).join('\n'), /passport|medicare|birth|password/i, c.id);
+    if (c.privacyEmail) {
+      const link = 'mailto:' + c.privacyEmail + '?subject=' + encodeURIComponent(DB.subjectFor(choice)) + '&body=' + encodeURIComponent(b);
+      assert.ok(link.length < 2000, c.id + ' ' + choice + ': mail link is ' + link.length + ' chars');
+    }
+    n++;
+  }
+  assert.equal(n, companies.length * 8);
+  assert.ok(companies.filter(c => c.privacyEmail).length >= 1200);
+});
+
+
+
+
+
 
 test('playbooks: read from the policy or marked as still to check, never customer details', () => {
   for (const c of companies) {
     const p = c.playbook;
-    assert.equal(p.templateVersion, 2, c.id);
-    assert.ok(['email', 'sign in', 'phone'].includes(p.verify), c.id);
-    if (p.policyRead) { assert.match(p.policyRead, /^https:\/\//, c.id); assert.equal(p.lastReviewed, '2026-12-18', c.id); }
-    else assert.equal(p.lastReviewed, null, c.id);
+    assert.ok([1, 2].includes(p.templateVersion), c.id);
+    // Version 2 playbooks were read from the company's policy on 18 Dec. Version 1 came with the bigger list and has nothing in it yet.
+    if (p.templateVersion === 2) {
+      assert.ok(['email', 'sign in', 'phone'].includes(p.verify), c.id);
+      if (p.policyRead) { assert.match(p.policyRead, /^https:\/\//, c.id); assert.equal(p.lastReviewed, '2026-12-18', c.id); }
+      else assert.equal(p.lastReviewed, null, c.id);
+    }
     assert.doesNotMatch(JSON.stringify(p), /@|\d{6,}/, c.id + ': no addresses or numbers in the playbook');
   }
 });
@@ -415,4 +532,28 @@ test('new requests use the +stickybeak reply address; summaries written under th
   const n = DB.parseSummary(made.text, companies).length;
   assert.ok(n >= 1);
   assert.equal(DB.parseSummary(made.text.replace('Stickybeak list v1', 'DeleteBot list v1'), companies).length, n, 'old marker still read');
+});
+
+/* ---------- companies that only take requests by phone, post or in the account ---------- */
+
+test('phone, post and in-account routes: shown for the person to do, with what to say, and never an email address', () => {
+  const kinds = {};
+  for (const c of companies) {
+    const o = DB.otherRoute(c, USER);
+    if (c.privacyEmail || c.requestFormUrl) { assert.equal(o, null, c.id + ': we email or use the form instead'); continue; }
+    if (!o) continue;
+    kinds[o.kind] = (kinds[o.kind] || 0) + 1;
+    if (o.kind === 'account') { assert.match(o.url, /^https:\/\//, c.id); continue; }
+    assert.ok(o.contact.length > 5 && o.contact.length <= 400 && /\d/.test(o.contact), c.id + ': a number or an address');
+    assert.doesNotMatch(o.contact, /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]|Not for requests/, c.id + ': no address we chose not to use');
+    assert.match(o.script, /privacy request/, c.id);
+    assert.ok(o.script.includes('alex@example.com') && !/[{}\[\]]/.test(o.script), c.id + ': filled in');
+    assert.doesNotMatch(o.script, /Privacy Principle|OAIC|\u2014/, c.id);
+  }
+  assert.ok(kinds.phone >= 40 && kinds.post >= 20 && kinds.account >= 10, JSON.stringify(kinds));
+  const post = DB.otherRoute(byId('budget-direct'), USER);
+  assert.equal(post.kind, 'post');
+  assert.match(post.script, /^To the Privacy Officer, Budget Direct\n\n[\s\S]*within 30 days[\s\S]*\n\nAlex Nguyen$/);
+  assert.equal(DB.otherRoute({ name: 'X', requestMethod: 'phone', otherContact: 'Call us' }, USER), null, 'no number, nothing to show');
+  assert.equal(DB.otherRoute({ name: 'X', synthetic: true, requestMethod: 'phone', otherContact: 'Phone 13 13 13' }, USER), null);
 });

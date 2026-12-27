@@ -1,0 +1,378 @@
+{
+  "about": {
+    "what": "Every word Stickybeak puts in an email: the first request, the follow-ups, the wording for each kind of company (segments) and for single companies (companies). Change wording here, not in the code. Source: EMAILS.md, draft of 21 Dec 2026 (Flashdrive, DeleteBot-research). Still waiting on Ezana's sign-off and his answers to its five open questions.",
+    "order": "For any part, a company's own template wins, then its segment, then the standard wording in first and followUps.",
+    "short": "limits.words is the most words an email may have, not counting the Stickybeak line. When a first email would go over, the app drops the \"tell me exactly what\" line, then shortens the list, then swaps extra for extraShort where one is set, then uses the standard kept paragraph in place of the segment's.",
+    "fields": "{curly} fields are filled by the app. [[double square brackets]] mark an optional piece: it's dropped when a field inside it is empty. A whole paragraph that ends up empty is dropped too.",
+    "regions": "A part can be one text for everyone, or separate texts under AU, Global and other. AU and Global are the company's region in companies.json. other is a business that isn't on our list. Leave a region out to fall back to the next level down.",
+    "never": "Nothing about a person goes in this file: no names, addresses, ticket numbers or reply text. No ID, card or account numbers, dates of birth or passwords in any wording.",
+    "open": "Open questions this file answers with the draft wording for now: 30 days (first.deadline), no OAIC line for Global companies (F4 and F5 close), no link in the Stickybeak line (line), no regulator named for government and education (segments.gov_edu), OAIC only for lenders, not AFCA (F4 close)."
+  },
+
+  "line": "This request was sent with Stickybeak.",
+
+  "limits": { "words": 180, "resendWords": 260, "items": 3 },
+
+  "first": {
+    "greeting": "Hi {company} privacy team,",
+    "greetingNoAccount": "Hi {company},",
+    "open": {
+      "account": "I'm writing from the email address on my account, {email}.",
+      "guest": "I checked out with you as a guest, using this email address, {email}.",
+      "noAccount": "You have my email address, {email}, from {how}."
+    },
+    "how": {
+      "rental": "a rental application[[ {when}]]",
+      "broker": "a loan enquiry[[ {when}]]",
+      "employer": "when I worked for you[[ {when}]]",
+      "recruiter": "a job application[[ {when}]]",
+      "general": "when we dealt with each other[[ {when}]]"
+    },
+    "addressPhrase": {
+      "account": "the email address on my account",
+      "noAccount": "the email address I used with you"
+    },
+    "member": "My member number is {member}.",
+    "username": "",
+    "needsMore": "If you need anything else to find my account, please tell me exactly what.",
+    "ask": {
+      "delete": "Please close my account and delete all the personal information you hold about me",
+      "strip": "I want to keep my account open. Please delete any personal information you no longer need",
+      "guest": "Please delete the personal information from my guest checkouts",
+      "noAccount": "Please delete all the personal information you hold about me",
+      "noAccountStrip": "Please delete any personal information about me that you no longer need",
+      "sensitive": "Please delete my marketing data, old contact details and anything else you aren't required to keep. I'm not asking you to close my account."
+    },
+    "withList": ", including:",
+    "noList": ".",
+    "bullet": "- ",
+    "factItems": {
+      "Name": "my name",
+      "Email": "my email address",
+      "Phone": "my phone number",
+      "Address": "my addresses (including old ones)",
+      "Saved card": "my saved payment cards",
+      "Marketing profile": "my marketing profile",
+      "Member number": "my membership record"
+    },
+    "docItems": {
+      "ID copies": "copies of my ID",
+      "Payslips": "my payslips",
+      "Bank statements": "my bank statements",
+      "References": "my references",
+      "Resume": "my resume",
+      "Rental ledger": "my rental ledgers",
+      "Visa details": "my visa documents",
+      "Police check": "my police checks",
+      "Tax returns": "my tax returns",
+      "Passport details": "copies of my travel documents",
+      "Card details": "my saved card details",
+      "Selfie or photo": "photos of me"
+    },
+    "items": [],
+    "marketing": "Please also stop all marketing to me and sharing my information for marketing.",
+    "law": {
+      "AU": "I'm making this request under Australian Privacy Principle 11.2. Please destroy or de-identify any personal information you no longer need.",
+      "Global": "Please apply the same deletion rights you give your EU and UK users, on the same timeline.",
+      "other": ""
+    },
+    "kept": "If a law requires you to keep some records[[ (such as {mustKeep})]], please tell me which law and section, what you're keeping, and the date you'll delete it. Please delete everything else.",
+    "extra": "",
+    "extraShort": "",
+    "extraKeepOpen": "",
+    "treat": "Please treat this email as my request, even if you usually use a form. To confirm it's me, please send a code to this address rather than asking for ID.",
+    "confirm": "Please confirm in writing within {deadline} what you deleted and what you kept. If you need anything else, please ask in one reply.",
+    "deadline": { "AU": "30 days", "Global": "one month", "other": "30 days" },
+    "signoff": "Thanks,\n{name}"
+  },
+
+  "followUps": {
+    "F1": {
+      "for": "They ask for proof of identity",
+      "body": [
+        "Thanks for getting back to me about my privacy request ({ref}[[, your case number {case}]]).",
+        "I'm writing from {addressPhrase}, {email}. I'd rather not send copies of ID documents, because you'd then hold more of my personal information, not less.",
+        "Could you confirm it's me another way? For example, send a code to this address, or ask me something about my account. If you do need a document, please tell me the least you need, why, and when you'll delete it after checking."
+      ]
+    },
+    "F2a": {
+      "for": "They say use our web form, help centre or chat",
+      "body": [
+        "Thanks for your reply to my privacy request ({ref}[[, your case number {case}]]).",
+        "My first email has everything your form asks for: my name, {addressPhrase} ({email}) and what I'd like deleted. Please handle it from that email and confirm in writing when it's done.",
+        "If you can't take requests by email, please tell me why. I'll then use your form, and I'd ask you to treat {date} as the date of my request."
+      ]
+    },
+    "F2b": {
+      "for": "They say delete it yourself in your account. Sent after the person has deleted it",
+      "items": "identity check records and support history",
+      "add": "",
+      "body": [
+        "Thanks for your reply to my privacy request ({ref}[[, your case number {case}]]).",
+        "I've now deleted my account in your settings. Please confirm in writing that this also deletes the personal information held outside the account, such as {items}.",
+        "[[{add}]]",
+        "If you're keeping anything, please tell me which law requires it, what you're keeping, and the date you'll delete it."
+      ]
+    },
+    "F3": {
+      "for": "They need more details or can't find the account",
+      "body": [
+        "Thanks for getting back to me about my privacy request ({ref}[[, your case number {case}]]).",
+        "The email address I used with you is {email}.[[ My member number is {member}.]][[ I last heard from you on {lastDate}, about {lastSubject}.]]",
+        "If you still can't find my details, please tell me exactly what else you need. If you hold nothing about me, please confirm that in writing."
+      ]
+    },
+    "F4": {
+      "for": "They say they must keep it by law",
+      "add": "",
+      "close": {
+        "AU": "Under Australian Privacy Principle 11.2, information you don't need must be destroyed or de-identified. Please reply within 30 days. If we can't resolve this, my next step is a complaint to the Office of the Australian Information Commissioner (OAIC).",
+        "Global": "Please reply within one month.",
+        "other": "Please reply within 30 days."
+      },
+      "body": [
+        "Thanks for your reply to my privacy request ({ref}[[, your case number {case}]]).",
+        "I understand you may need to keep some records by law. So I can understand what's happening to my information, please tell me in writing:\n- which law, and which section, requires you to keep it\n- exactly what personal information you're keeping\n- the date you'll delete or de-identify it\n- that you've deleted everything else and stopped all marketing to me",
+        "[[{add}]]",
+        "{close}"
+      ]
+    },
+    "F5": {
+      "for": "Flat refusal, no reason given",
+      "keepOpen": "I want to keep my account open.",
+      "close": {
+        "AU": "Under Australian Privacy Principle 11.2, information you don't need must be destroyed or de-identified. Please reply within 30 days. If we can't resolve this, my next step is a complaint to the Office of the Australian Information Commissioner (OAIC).",
+        "Global": "Please reply within one month.",
+        "other": "Please reply within 30 days."
+      },
+      "body": [
+        "Thanks for your reply to my privacy request ({ref}[[, your case number {case}]]).",
+        "To restate my request: please delete the personal information you hold about me, and stop all marketing to me.[[ {keepOpen}]]",
+        "You haven't said why you can't do this. Please tell me in writing the legal basis for keeping my information, what you're keeping, and the date you'll delete it.",
+        "{close}"
+      ]
+    },
+    "F6": {
+      "for": "Only an automatic reply or a case number, then nothing. Sent at day 30",
+      "body": [
+        "I sent you a privacy request on {date} ({ref}[[, your case number {case}]]). I received your automatic reply but haven't heard anything since.",
+        "Could you please tell me where it's up to, and when I can expect it to be finished? My request and {addressPhrase}, {email}, are in my first email below."
+      ]
+    },
+    "F7": {
+      "for": "Wrong inbox, the person left, or it bounced. A new email to the right contact, not a reply, with the first email underneath",
+      "why": {
+        "bounce": "It bounced.",
+        "left": "The reply said that person has left.",
+        "unread": "The reply said that inbox isn't monitored.",
+        "marketing": "That turned out to be a marketing address.",
+        "machine": "That turned out to be an automatic address.",
+        "platform": "That turned out to be a job or booking site address.",
+        "personal": "That turned out to be the wrong address.",
+        "wrong": "The reply said that isn't the right team.",
+        "other": "That turned out to be the wrong place for it."
+      },
+      "body": [
+        "On {date} I sent a privacy request ({ref})[[ to {old}]]. {why} So I'm sending it to you as {company}'s privacy contact."
+      ],
+      "noOriginal": {
+        "delete": "Please close my account and delete all the personal information you hold about me. I'm writing from {addressPhrase}, {email}. Please confirm in writing what you deleted and what you kept.",
+        "strip": "I want to keep my account open. Please delete any personal information you no longer need. I'm writing from {addressPhrase}, {email}. Please confirm in writing what you deleted and what you kept.",
+        "noAccount": "Please delete all the personal information you hold about me. I'm writing from {addressPhrase}, {email}. Please confirm in writing what you deleted and what you kept."
+      }
+    },
+    "F8": {
+      "for": "No reply yet. Sent at day 30",
+      "body": [
+        "I emailed you on {date} with a privacy request ({ref}) and haven't had a reply.",
+        "Please let me know where it's up to. My request and {addressPhrase}, {email}, are in my first email below. If you need anything else, please ask in one reply."
+      ]
+    },
+    "F9": {
+      "for": "They promised to delete but haven't confirmed",
+      "promise": {
+        "delete": "my account will be deleted",
+        "strip": "you'll delete what you no longer need",
+        "noAccount": "you'll delete my information"
+      },
+      "body": [
+        "Thanks for letting me know {promise} ({ref}[[, your case number {case}]]).",
+        "Could you please confirm in writing once it's done, and tell me whether you've kept anything, and why?"
+      ]
+    },
+    "confirm": {
+      "for": "They ask 'are you sure?' before going ahead. Not in EMAILS.md: kept from the earlier build",
+      "action": {
+        "delete": "close my account and delete my personal information. I understand this is permanent",
+        "strip": "delete the personal information you no longer need. I want to keep my account open",
+        "noAccount": "delete my personal information"
+      },
+      "body": [
+        "Thanks for getting back to me about my privacy request ({ref}[[, your case number {case}]]).",
+        "Yes, I confirm. I'm writing from {addressPhrase}, {email}.[[ My member number is {member}.]]",
+        "Please go ahead and {action}. You don't need to check with me again.",
+        "Please confirm in writing once it's done, and tell me what you deleted and what you kept."
+      ]
+    },
+    "form": {
+      "for": "Text to paste into a company's web form when following up. Not in EMAILS.md: kept from the earlier build",
+      "body": [
+        "I emailed you on {date} with a privacy request ({ref}). I'm following up through your form.",
+        "I'm writing about the account under this email address, {email}. Please delete any personal information you no longer need, and confirm in writing what you deleted, what you kept, and the date you'll delete the rest."
+      ]
+    }
+  },
+
+  "other": {
+    "for": "What to say to a company that only takes privacy requests by phone or by post. Shown to the person to read out or post themselves; never sent by the app. Not in EMAILS.md: needs Ezana's eye.",
+    "phone": "I'd like to make a privacy request. Please delete the personal information you hold about me that you no longer need, and stop all marketing to me. The email address on my account is {email}. Please confirm in writing what you deleted and what you kept.",
+    "post": "To the Privacy Officer, {company}\n\nI'm writing to make a privacy request. Please delete the personal information you hold about me that you no longer need, and stop all marketing to me. The email address on my account is {email}.\n\nPlease confirm in writing within {deadline} what you deleted and what you kept.\n\n{name}"
+  },
+
+  "segments": {
+    "finance": {
+      "for": "Banks, super funds, insurers, buy now pay later, loans, credit reporting, investing, share trading, money transfer, payments and crypto",
+      "first": {
+        "member": "My customer number is {member}.",
+        "items": ["marketing and profiling data, including data shared with related companies"],
+        "kept": {
+          "AU": "I understand you must keep some records under the AML/CTF Act. Please tell me which records, under which section, and the date you'll delete each. Please delete everything else."
+        }
+      },
+      "byType": {
+        "credit reporting": { "first": { "extra": "I'm not asking you to remove accurate credit information. Please delete the rest, including marketing data and any account I opened with you directly." , "extraShort": "I'm not asking you to remove accurate credit information." } },
+        "credit": { "first": { "extra": "I'm not asking you to remove accurate credit information. Please delete the rest, including marketing data and any account I opened with you directly." , "extraShort": "I'm not asking you to remove accurate credit information." } }
+      },
+      "followUps": {
+        "F4": { "add": { "AU": "If the records are kept under the AML/CTF Act, please confirm they're used only for that purpose and not for marketing." } }
+      }
+    },
+    "telco": {
+      "for": "Phone, internet, energy and tolls",
+      "first": {
+        "member": "My customer number is {member}.",
+        "items": ["my usage history beyond what the law requires", "credit check and hardship notes"],
+        "kept": {
+          "AU": "I understand you must keep some records, such as metadata under data retention law and billing records for tax. Please tell me which, under which law, and the date you'll delete each. Please delete everything else."
+        },
+        "extraKeepOpen": "Please don't disconnect any active service because of this request."
+      }
+    },
+    "retail": {
+      "for": "Shops, marketplaces, food and delivery apps, gyms, event tickets, loyalty programs, odd-jobs and tradie apps, real estate and rental apps",
+      "first": {
+        "items": ["my purchase history linked to my loyalty profile", "my marketing and customer profiles"],
+        "kept": "If you must keep some records, such as tax or warranty records, please tell me which, under which law, and the date you'll delete them. Please remove my name and contact details from anything you keep."
+      }
+    },
+    "gambling": {
+      "for": "Betting, casinos and lotteries",
+      "first": {
+        "member": "",
+        "username": "My account username is {username}.",
+        "items": ["my promotional profile, including bonus and offer history"],
+        "kept": {
+          "AU": "I understand you must keep some records under the AML/CTF Act and your licence. Please tell me which records, under which section, and the date you'll delete each. Please delete everything else."
+        },
+        "extra": "Please keep any self-exclusion in place."
+      },
+      "followUps": {
+        "F4": { "add": { "AU": "If the records are kept under the AML/CTF Act, please confirm they're used only for that purpose and not for marketing." } }
+      }
+    },
+    "health": {
+      "for": "Health insurers, pharmacies, optometrists, doctor bookings, telehealth, DNA testing and wellbeing apps",
+      "first": {
+        "items": ["marketing and app usage data"],
+        "kept": "I understand health records laws may require you to keep some records. Please tell me which law, what you're keeping, and the date you'll delete it. Please delete everything else.",
+        "extra": "Please don't share my health information while handling this."
+      },
+      "byType": {
+        "dna testing": { "first": { "items": ["marketing and app usage data", "any test samples and results you no longer need"] } }
+      }
+    },
+    "travel": {
+      "for": "Airlines, travel booking, hotels, car hire, rides, taxis and e-scooters",
+      "first": {
+        "member": "My frequent flyer or member number is {member}.",
+        "items": ["my saved traveller profiles and preferences", "copies of travel documents you hold"],
+        "kept": "If you must keep some booking or passenger records, for example for border, tax or consumer laws, please tell me which, under which law, and the date you'll delete them. Please delete everything else."
+      }
+    },
+    "recruitment": {
+      "for": "Job boards, recruiters and hiring systems",
+      "first": {
+        "items": ["my CV and cover letters", "notes, references and test results about me", "my profile in your candidate system"],
+        "kept": "If you must keep anything, please tell me what, under which law, and the date you'll delete it.",
+        "extra": "If you sent my CV to employers, please tell me which ones."
+      }
+    },
+    "gov_edu": {
+      "for": "Government and education. No APP 11.2 line and no OAIC line: state agencies and public universities often answer to state privacy law",
+      "first": {
+        "member": "My student or client number is {member}.",
+        "items": ["my details on marketing and prospective-student lists"],
+        "law": "Please handle this under the privacy law that applies to you.",
+        "kept": "I understand you may need to keep official records under public records law. Please tell me what you're keeping and when it will be destroyed. Please delete or stop using everything else, including marketing lists."
+      },
+      "followUps": {
+        "F4": { "close": "Please reply within {deadline}." },
+        "F5": { "close": "Please reply within {deadline}." }
+      }
+    },
+    "tech": {
+      "for": "Social media, streaming, games, software, cloud, chat, dating, VPNs, password managers and other apps",
+      "first": {
+        "member": "",
+        "username": "My username is {username}.",
+        "items": ["my advertising profile and interest data", "data shared with advertising partners", "data held by your related apps and services"],
+        "extra": "Please also delete data held outside my account."
+      },
+      "followUps": {
+        "F2b": { "add": "Please also confirm you've asked your advertising partners to delete my data." }
+      }
+    }
+  },
+
+  "companies": {
+    "ticketmaster-form": {
+      "for": "Ticketmaster. Its policy and its reply in the first run point to a web form. The first email already asks it to treat the email as the request; if it points to the form, Check my replies offers F2a with the form link beside it.",
+      "note": "Ticketmaster usually points people to its web form. This email asks it to handle your request by email instead."
+    },
+    "seek-account": {
+      "for": "SEEK. The account is deleted in SEEK's own settings, then F2b asks about what sits outside the account.",
+      "note": "SEEK lets you delete your account yourself in its settings, which is usually quicker.",
+      "followUps": {
+        "F2b": { "items": "my SEEK Pass verification records and applications shared with employers" }
+      }
+    },
+    "seekpass-certsy": {
+      "for": "SEEK Pass (Certsy). Not on the company list yet, so nothing uses this until it's added. Certsy said ID images are deleted after checking; F2b asks it to confirm that in writing.",
+      "followUps": {
+        "F2b": {
+          "items": "the rest of my SEEK Pass record",
+          "add": "You've said ID images are deleted after checking. Please confirm that in writing too."
+        }
+      }
+    },
+    "upwork-helpcentre": {
+      "for": "Upwork. Not on the company list yet, so nothing uses this until it's added with requestMethod 'web form'. Its reply says email support is closed: no email, the request goes through its Help Center as paste-in text.",
+      "note": "Upwork doesn't take requests by email. Paste this into its Help Center."
+    },
+    "tripcom-dpo": {
+      "for": "Trip.com. In the first run the request went to a no-reply hotel address. It now goes to the data protection address on our list, with the Global wording. Booking references are added only if the person types them."
+    },
+    "pointsbet-amlctf": {
+      "for": "PointsBet. Refused under the AML/CTF Act in the first run. F4 quotes the person's own ticket number when their reply has one.",
+      "followUps": {
+        "F4": { "add": "Please keep any self-exclusion in place. If the records are kept under the AML/CTF Act, please confirm they're used only for that purpose and not for marketing." }
+      }
+    },
+    "moneyme-records": {
+      "for": "MONEYME. Refused in the first run, saying it must keep records; its policy says at least 7 years. F4 quotes the person's own dispute number when their reply has one.",
+      "followUps": {
+        "F4": { "add": "Please confirm which records fall under the 7 years your policy mentions, and that everything else has been deleted." }
+      }
+    }
+  }
+}

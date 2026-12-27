@@ -40,6 +40,10 @@ window.DELETEBOT_CONFIG = Object.freeze({
   // Emails read per company in the first step. Gmail's own count gives the total.
   PER_COMPANY: 3,
 
+  // How many companies, from the top of our list, the quick first step of the scan searches for one by one.
+  // The rest of the list is still found, by the full scan that follows.
+  QUICK_COMPANIES: 300,
+
   // >>> PLACEHOLDER. Our team's address for shared replies. Leave '' to hide the
   // "Help make Stickybeak better?" question. Never a personal address.
   REVIEW_ADDRESS: '',

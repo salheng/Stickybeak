@@ -62,8 +62,8 @@
   function fresh() {
     S = {
       mode: null, companies: S ? S.companies : [], contactDir: CONTACT_DIR, user: { name: '', email: '' },
-      rows: [], noContact: [], others: [], scanned: 0, picked: {},
-      edits: {}, tagOn: true, queue: null, sentKeys: {}, manualDone: {}, refs: {}, estimates: {},
+      rows: [], noContact: [], selfServe: [], others: [], scanned: 0, picked: {},
+      edits: {}, queue: null, sentKeys: {}, manualDone: {}, refs: {}, estimates: {},
       folder: null, sumOn: true, checkin: null, summaryResult: null,
       token: null, tokenExpires: 0, gmail: null, scanning: false, revoked: null, dryRun: false,
       provider: S && S.provider || 'google',
@@ -309,6 +309,12 @@
       if (!r.ok) throw new Error('list');
       return r.json();
     }).then(function (j) { return j.companies; });
+  // Every word of the emails. Needed: without it nothing can be drafted, so it loads with the company list.
+  var wordingReady = fetch('data/templates.json', { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('wording');
+    return r.json();
+  }).then(function (j) { DB.setTemplates(j); });
+  dataReady = Promise.all([dataReady, wordingReady]).then(function (a) { return a[0]; });
   // Privacy contacts for businesses outside the main list, each taken from the business's own page. Fine to go without.
   if (!DEMO) fetch('data/contacts.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { contacts: [] }; }).then(function (j) {
     (j.contacts || []).forEach(function (c) { (c.domains || []).forEach(function (d) { CONTACT_DIR[DB.baseDomain(d)] = c; }); });
@@ -320,16 +326,29 @@
 
   // Every logo in one file, fetched whole at the start, so no request ever names a company someone deals with.
   // Not needed: if it fails, every company shows initials.
-  var LOGOS = {};
-  if (!DEMO) fetch('data/logos.json').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { LOGOS = j || {}; if (!$('pick').hidden) renderPick(); dataReady.then(buildTicker, function () {}); }, function () {});
+  var LOGOS = {}, logosLoaded = false;
+  if (!DEMO) fetch('data/logos.json').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { LOGOS = j || {}; logosLoaded = true; if (!$('pick').hidden) renderPick(); if (document.querySelector('.mark[data-logo]')) loadMoreLogos(); }, function () { logosLoaded = true; });
 
-  // A moving strip of the companies we know, under the start page's pitch. Logos come from the one file above.
-  function buildTicker() {
-    var list = S.companies.filter(function (c) { return c.logo && LOGOS.hasOwnProperty(c.id); }).slice(0, 40);
+  // A moving strip of the companies we know, under the start page's pitch: logos alone, no names or boxes.
+  // Its own file (tools/strip-logos.js), because the strip is dark: clear backgrounds, and each brand's light version.
+  // The same file for everyone, so fetching it says nothing about the person. Not needed: if it fails, there's no strip.
+  if (!DEMO) fetch('data/strip-logos.json').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+    dataReady.then(function () { buildTicker(j || {}); }, function () {});
+  }, function () {});
+  function buildTicker(logos) {
+    var list = S.companies.filter(function (c) {
+      return logos.hasOwnProperty(c.id) && /^data:image\/webp;base64,[A-Za-z0-9+\/=]+$/.test(logos[c.id]);
+    }).slice(0, 40);
     if (list.length < 12) return;
     var track = clear($('tickerTrack'));
-    // Twice over, so the loop has no seam.
-    list.concat(list).forEach(function (c) { track.appendChild(el('li', null, markNode(c), el('span', { text: c.name }))); });
+    // Twice over, so the loop has no seam. The name is the image's alt text; the second run is hidden from screen readers.
+    [false, true].forEach(function (again) {
+      list.forEach(function (c) {
+        var li = el('li', again ? { 'aria-hidden': 'true' } : null);
+        li.appendChild(el('img', { src: logos[c.id], alt: c.name, decoding: 'async', draggable: false, onerror: function () { li.remove(); } }));
+        track.appendChild(li);
+      });
+    });
     $('tickerCount').textContent = S.companies.length;
     $('ticker').hidden = false;
   }
@@ -675,7 +694,8 @@
       }
       // 1. The big companies on our list first (100 Australian, 50 global): one search each, quick.
       //    The person can start cleaning these up while step 2 looks through everything else.
-      var known = S.companies.filter(function (c) { return (c.domains || []).length; });
+      //    Only the first few hundred: one search each for all 2,000 would take minutes. Step 2 finds the rest by sender domain.
+      var known = S.companies.slice(0, CFG.QUICK_COMPANIES || 300).filter(function (c) { return (c.domains || []).length; });
       var global = known.filter(function (c) { return c.region === 'global'; }).length;
       var firstStep = 'Checking ' + known.length + ' big companies first' + (global ? ' (' + (known.length - global) + ' Australian, ' + global + ' global)' : '');
       $('liveSub').textContent = firstStep;
@@ -727,7 +747,12 @@
         workers: CFG.CONCURRENCY || 8,
         onRecord: onRecord,
         onProgress: function (p) { S.scan.total = p.total; S.scan.accounted = p.accounted; liveProgress(); }
-      }).then(function (r) { S.counts = r.counts; S.scan.complete = r.complete; S.scan.result = r; });
+      }).then(function (r) {
+        S.counts = r.counts; S.scan.complete = r.complete; S.scan.result = r;
+        // The full scan also finds companies on our list that the quick first step didn't search for.
+        regroup();
+        return readBodies(S.grouped).then(function () { if (S.listOpened) addLateRows(); });
+      });
       });
     }).then(function () {
       finishScan();
@@ -747,6 +772,18 @@
       var touched = DBFind.addRecord(S.senders, rec, S.user);
       touched.forEach(function (k) { considerTile(k, rec); });
     }
+  }
+
+  // Groups the emails by company again, keeping what was already learned about each (member number, saved card).
+  function regroup() {
+    var old = {};
+    ((S.grouped && S.grouped.matched) || []).forEach(function (g) { old[g.company.id] = g; });
+    var again = DB.groupInbox(S.records, S.companies, S.user.email);
+    again.matched.forEach(function (g) {
+      var o = old[g.company.id];
+      if (o) { g.member = o.member; g.savedCard = o.savedCard; g.bodiesRead = o.bodiesRead; }
+    });
+    S.grouped = again;
   }
 
   function liveBusinessCount() { return live ? Object.keys(live.shown).length : 0; }
@@ -808,8 +845,28 @@
     var t = DBFind.tile(name);
     return el('span', { class: 'mark c' + t.index, 'aria-hidden': 'true', text: t.initials });
   }
+  // The logos for companies further down the list are in a second file, fetched whole and only once one of them is
+  // about to be shown. Until it arrives they show initials; then each waiting mark is swapped for its logo.
+  var moreLogos = null;
+  function loadMoreLogos() {
+    if (moreLogos || DEMO) return;
+    moreLogos = fetch('data/logos-more.json').then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+      Object.keys(j || {}).forEach(function (id) { if (!LOGOS.hasOwnProperty(id)) LOGOS[id] = j[id]; });
+      var waiting = document.querySelectorAll('.mark[data-logo]');
+      waiting.forEach(function (n) {
+        var c = S.companies.filter(function (x) { return x.id === n.getAttribute('data-logo'); })[0];
+        if (c && LOGOS.hasOwnProperty(c.id)) n.replaceWith(markNode(c));
+      });
+    }, function () {});
+  }
   function markNode(c) {
     var src = c && c.logo && c.id && LOGOS.hasOwnProperty(c.id) ? LOGOS[c.id] : '';
+    if (!src && c && c.logo && c.id && !c.synthetic) {
+      var wait = initialsNode(c.name);
+      wait.setAttribute('data-logo', c.id);
+      if (logosLoaded) loadMoreLogos();
+      return wait;
+    }
     if (!/^data:image\/webp;base64,[A-Za-z0-9+\/=]+$/.test(src)) return initialsNode(c.name);
     var box = el('span', { class: 'mark logo' + (c.logo.darkTile ? ' dark' : ''), 'aria-hidden': 'true' });
     box.appendChild(el('img', { src: src, alt: '', decoding: 'async', draggable: false,
@@ -859,7 +916,8 @@
   function finishScan() {
     S.scanning = false;
     S.scan.done = true;
-    if (!S.grouped) S.grouped = DB.groupInbox(S.records, S.companies, S.user.email);
+    // A scan that stopped part way through step 2 still lists what that step found.
+    if (!S.grouped || (S.phase1 && S.mode === 'gmail' && !DEMO && !LIMITED)) regroup();
     if (live) { live.queue.forEach(function () {}); }
     var sc = S.scan, n = liveBusinessCount();
     $('stop').hidden = true; $('seeList').hidden = true;
@@ -950,7 +1008,7 @@
       added.forEach(function (r) { box.appendChild(rowNode(r)); });
       runRules();
       S.lateNote = plural(added.length, 'business', 'businesses') + ' just added at the bottom.';
-      $('revTitle').textContent = plural(S.rows.length + S.noContact.length + S.others.length, 'business', 'businesses') + ' found in your email';
+      $('revTitle').textContent = plural(S.rows.length + S.noContact.length + S.selfServe.length + S.others.length, 'business', 'businesses') + ' found in your email';
       updateDock();
     } else S.lateNote = '';
     paintScanBanner();
@@ -985,7 +1043,7 @@
   // Opens a few full emails, only from matched companies we can contact, never banks or health.
   function readBodies(grouped) {
     if (LIMITED && !DEMO) return Promise.resolve(grouped);
-    var todo = grouped.matched.filter(function (g) { return contactable(g.company) && !g.company.sensitive && !g.member; });
+    var todo = grouped.matched.filter(function (g) { return contactable(g.company) && !g.company.sensitive && !g.member && !g.bodiesRead; });
     // Several companies at once; the client's rate limit keeps the pace.
     var i = 0, done = 0;
     if (todo.length) $('liveSub').textContent = 'Looking for member numbers';
@@ -997,6 +1055,7 @@
       return S.gmail.bodies(ids).then(function (texts) {
         g.member = DB.findMemberNumber(texts);
         g.savedCard = DB.hasSavedCardHint(texts);
+        g.bodiesRead = true;
         texts.length = 0;
         done++;
         $('liveSub').textContent = 'Looking for member numbers: ' + done + ' of ' + todo.length;
@@ -1069,7 +1128,7 @@
   function buildRows(appendOnly) {
     var now = Date.now(), names = {}, rows = [], prev = {};
     (S.rows || []).forEach(function (r) { prev[r.id] = r; });
-    S.noContact = []; S.others = []; S.people = 0;
+    S.noContact = []; S.selfServe = []; S.others = []; S.people = 0;
     var grouped = S.grouped || DB.groupInbox(S.records, S.companies, S.user.email);
     var listKeys = {};
     grouped.matched.forEach(function (g) {
@@ -1077,7 +1136,8 @@
       if (!S.phase1 && !(S.doneCo || {})[c.id]) return; // still being checked
       (c.domains || []).forEach(function (d) { listKeys[DB.baseDomain(d)] = c; });
       if (g.recipientName) names[g.recipientName] = (names[g.recipientName] || 0) + g.count;
-      if (!contactable(c)) { S.noContact.push(c.name); return; }
+      // No email or form: a delete page, phone number or postal address from their own policy, if we have one.
+      if (!contactable(c)) { if (DB.otherRoute(c, S.user)) S.selfServe.push(c); else S.noContact.push(c.name); return; }
       var group = DB.classify(g, now);
       var s = senderFor(c);
       var count = Math.max(s ? (S.counts[s.key] || 0) : 0, (S.estimates || {})[c.id] || 0, g.count);
@@ -1186,13 +1246,21 @@
   $('pVia').addEventListener('change', function () { S.sendVia = $('pVia').value; S.viaChosen = true; });
   $('pickBack').onclick = function () { show('start'); };
 
+  var PICK_SHOWN = 150;
   function renderPick() {
     var q = $('pSearch').value.trim().toLowerCase();
     var list = S.companies.filter(function (c) {
       return !q || c.name.toLowerCase().indexOf(q) !== -1 || c.type.toLowerCase().indexOf(q) !== -1 ||
         (c.domains || []).some(function (d) { return d.indexOf(q) !== -1; });
-    }).sort(function (a, b) { return (contactable(b) - contactable(a)) || a.name.localeCompare(b.name); });
+    });
+    // Companies we can contact first, then in the list's own order: the best-known ones are at the top of it.
+    var place = {};
+    S.companies.forEach(function (c, i) { place[c.id] = i; });
+    list.sort(function (a, b) { return (contactable(b) - contactable(a)) || place[a.id] - place[b.id]; });
     var box = clear($('plist'));
+    // A long list is slow to draw on a phone, so show the top of it. Anything picked is always shown; searching finds the rest.
+    var all = list.length;
+    list = list.filter(function (c, i) { return i < PICK_SHOWN || S.picked[c.id]; });
     list.forEach(function (c) {
       var ok = contactable(c), picked = !!S.picked[c.id], idn = 'p-' + c.id;
       var pill = !ok ? ['No contact yet', 'tagpill off'] : c.sensitive ? ['Usually skipped', 'tagpill off'] : c.privacyEmail ? ['Email', 'tagpill'] : ['Web form', 'tagpill'];
@@ -1209,7 +1277,8 @@
       }
       box.appendChild(row);
     });
-    $('pCount').textContent = q ? plural(list.length, 'match', 'matches') : plural(list.length, 'company', 'companies') + ' on our list';
+    $('pCount').textContent = (q ? plural(all, 'match', 'matches') : all.toLocaleString('en-AU') + ' companies on our list') +
+      (all > list.length ? '. Showing the first ' + PICK_SHOWN + ': search by name to find the rest.' : '');
     updatePickDock();
   }
   $('pSearch').addEventListener('input', renderPick);
@@ -1267,7 +1336,7 @@
   function rowById(id) { return S.rows.filter(function (r) { return r.id === id; })[0]; }
 
   function renderReview() {
-    var total = S.rows.length + S.noContact.length;
+    var total = S.rows.length + S.noContact.length + S.selfServe.length;
     $('revTitle').textContent = S.mode === 'manual' ? 'Choose what each company keeps' : plural(total + S.others.length, 'business', 'businesses') + ' found in your email';
     $('hibpCredit').hidden = S.mode !== 'gmail';
     if (S.mode === 'gmail' && S.scan) paintScanBanner(); else $('scanBanner').hidden = true;
@@ -1283,6 +1352,23 @@
       g.appendChild(el('section', { class: 'group' }, headMore('h2', null, gr[1], gr[2]),
         el('div', { class: 'rows' }, rows.map(rowNode))));
     });
+    if (S.mode !== 'manual' && S.selfServe.length) {
+      // They don't take requests by email or form. We show the way their own policy gives, and the person does it.
+      var self = el('div', { class: 'rows' });
+      S.selfServe.forEach(function (c) {
+        var o = DB.otherRoute(c, S.user);
+        if (!o) return;
+        var fin = el('div', { class: 'fin' });
+        if (o.kind === 'account') fin.append(el('p', null, el('strong', { text: c.name }), ' lets you delete your account yourself. ',
+          el('a', { href: o.url, target: '_blank', rel: 'noreferrer', text: 'Open their delete page' })));
+        else fin.append(el('p', null, el('strong', { text: c.name }), o.kind === 'phone' ? ' takes privacy requests by phone. ' : ' takes privacy requests by post. ', 'From their privacy policy: ' + o.contact),
+          el('details', { class: 'preview' }, el('summary', { text: o.kind === 'phone' ? 'What to say' : 'What to write' }), el('pre', { text: o.script })),
+          copyBtn(o.kind === 'phone' ? 'Copy what to say' : 'Copy the letter', o.script));
+        self.appendChild(fin);
+      });
+      g.appendChild(el('section', { class: 'group' }, headMore('h2', null, S.selfServe.length === 1 ? 'Finish this one yourself' : 'Finish these yourself',
+        'These don\u2019t take requests by email, so we can\u2019t send them for you. Here\u2019s the way each one gives in its own privacy policy.'), self));
+    }
     if (S.mode !== 'manual' && (S.noContact.length || S.others.length)) {
       var box = el('div', { class: 'rows' });
       if (S.noContact.length) box.appendChild(el('p', { class: 'none' }, el('strong', { text: 'Found, but no contact yet: ' }), S.noContact.join(', ') + '. We only use privacy emails we have checked on the company’s own website.'));
@@ -1394,6 +1480,10 @@
         r.evidence ? el('p', { class: 'evidence', text: r.evidence }) : null, breachNode(r)),
       segNode('c-' + r.id, r.choice, 'What should ' + c.name + ' do?'),
       holdNode(factsFor(r), r.choice),
+      // Banks, insurers, super, health and betting: closing the account is only asked for with this tick.
+      c.sensitive && !r.forgotten ? el('label', { class: 'check closeok', hidden: true }, el('input', { type: 'checkbox', checked: !!r.closeOk,
+        onchange: function (e) { r.closeOk = e.target.checked; updateRow(rowEl(r.id)); } }),
+        el('span', { text: 'I\u2019ve already closed this account or want to close it' })) : null,
       el('div', { class: 'foot' }, el('div', { class: 'notes' }, el('p', { class: 'rulenote' }), el('p', { class: 'reason' }), el('p', { class: 'addr' })),
         el('button', { class: 'link' }, 'Read the email', el('span', { class: 'vh', text: ' to ' + c.name }))));
   }
@@ -1412,6 +1502,13 @@
       else if (r.choice === 'skip' && r.choice !== r.pick) reason = "We won't email them.";
     } else {
       reason = r.choice === 'skip' && r.group !== 'safe' ? "We won't email them." : (c.warning || '');
+      var tick = row.querySelector('.closeok');
+      if (tick) {
+        tick.hidden = r.choice !== 'delete';
+        if (r.choice === 'delete' && !r.closeOk) reason = 'Without the tick below, this asks them to delete marketing data and old details, and leaves your account open.';
+      }
+      var own = r.choice && r.choice !== 'skip' ? DB.noteFor(c) : '';
+      if (own) reason = (reason ? reason + ' ' : '') + own;
       if (r.choice !== 'skip' && !c.privacyEmail) addr = 'They take requests through a web form, so you\u2019ll paste this one in yourself.';
     }
     var st = r.rule && S.rules.filter(function (x) { return x.id === r.rule; })[0];
@@ -1460,16 +1557,23 @@
   function editKey(r) { return r.id + ':' + r.choice; }
   function draftFor(r) {
     if (r.forgotten) return DBFind.draftForgotten(r.sender, r.judged, r.choice === 'strip' ? 'strip' : 'delete', S.user, { name: r.company.name });
-    return DB.draft(r.company, factsFor(r), r.choice, S.user, { guest: r.group === 'guest', member: r.info.member, extraLines: r.company.playbook && r.company.playbook.extraLines });
+    return DB.draft(r.company, factsFor(r), r.choice, S.user, { guest: r.group === 'guest', member: r.info.member, closeOk: !!r.closeOk, extraLines: r.company.playbook && r.company.playbook.extraLines });
   }
   function bodyFor(r) { return S.edits[editKey(r)] != null ? S.edits[editKey(r)] : draftFor(r); }
-  function finalBody(r) { return DB.withTag(bodyFor(r), S.tagOn); }
+  // The Stickybeak line always goes on the end, once. If the person deleted it while editing, it goes back.
+  function finalBody(r) { return DB.withTag(bodyFor(r)); }
+  // What stops this email being sent, in plain words. Empty when it's fine.
+  function emailProblems(r, text) {
+    return DB.checkEmail(DB.withTag(text == null ? bodyFor(r) : text)).filter(function (p) { return p.code !== 'blank' || !!S.user.name; });
+  }
+  // A sensitive company is only asked to close the account with the tick. Without it, the request keeps the account.
+  function askOf(r) { return r.forgotten ? r.choice : DB.askFor(r.company, r.choice, r.closeOk); }
   function refFor(r) {
     if (S.mode !== 'gmail') return '';
     if (!S.refs[r.id]) S.refs[r.id] = DB.makeRef(function (n) { return crypto.getRandomValues(new Uint8Array(n)); });
     return S.refs[r.id];
   }
-  function subjectFor(r) { return DB.subjectFor(r.choice, r.group === 'guest', refFor(r), !!r.forgotten); }
+  function subjectFor(r) { return DB.subjectFor(askOf(r), r.group === 'guest', refFor(r), !!r.forgotten); }
   function replyTo() {
     if (S.mode !== 'gmail') return [];
     if (MS()) { var share = shareAddress(); return share && DB.isEmail(share) ? [S.user.email, share] : []; }
@@ -1502,8 +1606,7 @@
   var openRow = null;
   function tagPreview() {
     $('mailTag').textContent = '';
-    if (S.tagOn) $('mailTag').append('Added at the bottom when sent: ', el('b', { text: DB.TAG_LINE }));
-    else $('mailTag').textContent = 'The Stickybeak line is switched off.';
+    $('mailTag').append('Always added as the last line: ', el('b', { text: DB.tagLine() }));
   }
   $('groups').addEventListener('click', function (e) {
     if (!e.target.closest('.link') || !e.target.closest('.row')) return;
@@ -1511,6 +1614,7 @@
     $('mailTitle').textContent = 'Email to ' + openRow.company.name;
     $('mailTo').textContent = toLine(openRow) + ' Subject: ' + subjectFor(openRow);
     $('mailText').value = bodyFor(openRow);
+    $('mailErr').textContent = openRow.mailErr || ''; openRow.mailErr = '';
     $('mailAddrField').hidden = !openRow.forgotten;
     $('mailAddr').value = openRow.forgotten ? (openRow.company.privacyEmail || '') : '';
     $('mailAddrHint').textContent = 'From your emails, so it may be out of date. Change it if you know a better address.';
@@ -1531,7 +1635,10 @@
       var rowEl = document.querySelector('.row[data-id="' + openRow.id + '"]');
       if (rowEl) updateRow(rowEl);
     }
-    var v = $('mailText').value;
+    // What they typed is kept as it is, apart from the Stickybeak line. If it can't be sent as it stands, they're told why.
+    var v = DB.withoutTag($('mailText').value);
+    var wrong = v === draftFor(openRow) ? [] : emailProblems(openRow, v);
+    if (wrong.length) { $('mailErr').textContent = 'This can\u2019t be sent yet. ' + wrong.map(function (p) { return p.text; }).join(' '); $('mailText').focus(); return; }
     if (v === draftFor(openRow)) delete S.edits[editKey(openRow)]; else S.edits[editKey(openRow)] = v;
     $('mail').close();
   };
@@ -1542,9 +1649,17 @@
     if (S.queue) return; // already sent from this page
     if (!S.user.name) { $('rName').focus(); $('rNameHint').textContent = 'Add your name first, so the emails are signed.'; return; }
     var list = going();
+    // Every email is checked before it can go: length, no ID or card numbers, no blanks, and the Stickybeak line.
+    var stuck = list.filter(function (r) { return r.company.privacyEmail && emailProblems(r).length; })[0];
+    if (stuck) {
+      stuck.mailErr = 'This can\u2019t be sent yet. ' + emailProblems(stuck).map(function (p) { return p.text; }).join(' ');
+      var btn = document.querySelector('.row[data-id="' + stuck.id + '"] .link');
+      if (btn) btn.click();
+      return;
+    }
     var names = function (fn) { return list.filter(fn).map(function (r) { return r.company.name; }).join(', '); };
-    var strip = names(function (r) { return r.choice === 'strip' && r.company.privacyEmail; });
-    var del = names(function (r) { return r.choice === 'delete' && r.company.privacyEmail; });
+    var strip = names(function (r) { return askOf(r) === 'strip' && r.company.privacyEmail; });
+    var del = names(function (r) { return askOf(r) === 'delete' && r.company.privacyEmail; });
     var forms = names(function (r) { return !r.forgotten && !r.company.privacyEmail; });
     var needAddr = names(noAddress);
     var nEmail = list.filter(function (r) { return r.company.privacyEmail; }).length;
@@ -1557,7 +1672,6 @@
     if (S.scanning) $('confErr').textContent = 'The scan is still running. Sending now stops it, so anything found later won\u2019t be included.';
     // A burst of requests from one mailbox, with bounces coming back, is what mail providers limit accounts for.
     S.overCap = S.mode === 'gmail' && !DEMO && nEmail > MAX_RUN ? nEmail : 0;
-    $('tag').checked = S.tagOn;
     S.dryRun = S.mode === 'gmail' && !DEMO && !CFG.SENDING_ENABLED;
     $('confExtras').hidden = S.mode !== 'gmail';
     // The summary and check-ins confirm the address with a Google sign-in, so they're Gmail only for now.
@@ -1586,7 +1700,6 @@
     $('confSend').disabled = !!S.overCap;
     $('confirm').showModal();
   };
-  $('tag').addEventListener('change', function () { S.tagOn = $('tag').checked; });
   $('confBack').onclick = function () { $('confirm').close(); };
   $('sumOn').addEventListener('change', function () { S.sumOn = $('sumOn').checked; paintWho(); });
   document.querySelectorAll('input[name=checkin]').forEach(function (i) { i.addEventListener('change', function () { S.checkin = i.value; $('confErr').textContent = ''; paintWho(); }); });
@@ -2028,7 +2141,7 @@
     var items = list.map(function (o) {
       var it = o.item, c = it.row.company;
       return { key: it.key + ':to:' + o.to, offer: o, to: test !== null ? test : o.to, cc: test !== null ? [] : o.cc, subject: it.subject, replyTo: it.replyTo,
-        body: DB.followUp('resend', c, S.user, { ref: it.key, date: new Date(w.start).toISOString().slice(0, 10) }, { original: it.body, was: c.privacyEmail, why: o.kind, noAccount: !!c.synthetic }) };
+        body: DB.withTag(DB.followUp('resend', c, S.user, { ref: it.key, date: new Date(w.start).toISOString().slice(0, 10) }, { original: it.body, was: c.privacyEmail, why: o.kind, noAccount: !!c.synthetic })) };
     });
     w.sending = true;
     var q = new DB.SendQueue(items, function (x) {
@@ -2145,13 +2258,13 @@
     var today = new Date().toISOString().slice(0, 10);
     var items = S.queue ? S.queue.items.map(function (e) {
       var r = e.item.row;
-      var o = { ref: e.key, ask: r.choice === 'strip' ? 'strip' : 'delete', date: today,
+      var o = { ref: e.key, ask: askOf(r) === 'strip' ? 'strip' : 'delete', date: today,
         status: e.status === 'sent' ? 'sent' : e.status === 'failed' || e.status === 'pending' ? 'failed' : 'unsure' };
       if (r.forgotten) o.name = DBSummary.cleanName(r.company.name); else o.companyId = r.id;
       return o;
     }) : [];
     var finish = going().filter(function (r) { return !r.forgotten && !r.company.privacyEmail && r.company.requestFormUrl; })
-      .map(function (r) { return { companyId: r.id, ask: r.choice === 'strip' ? 'strip' : 'delete' }; });
+      .map(function (r) { return { companyId: r.id, ask: askOf(r) === 'strip' ? 'strip' : 'delete' }; });
     return { kind: kind, firstName: DBSummary.cleanName(S.user.name).split(' ')[0], items: items, finish: finish,
       folder: !!(S.folder && S.folder.ok), accessRemoved: S.revoked === true, checkins: S.checkin === 'yes' };
   }

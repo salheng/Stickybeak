@@ -153,40 +153,60 @@ test('htmlToText strips tags, scripts and styles', () => {
 const USER = { name: 'Alex Nguyen', email: 'alex@example.com' };
 const KMART = COS[1];
 const facts = info => DB.factsFor(KMART, Object.assign({ scanned: true }, info), USER);
+// The standard email: a company on our list (Australian) with no segment or template of its own.
+const BASE = Object.assign({}, KMART, { region: 'AU', segment: undefined, template: undefined, needs: [], playbook: {} });
 
 test('strip it back keeps the account and lists only extras', () => {
   const f = facts({ member: 'AB123456', marketing: true, savedCard: true, orders: 3 });
-  const body = DB.draft(KMART, f, 'strip', USER, {});
-  assert.match(body, /^Hi Kmart privacy team,\n\nI'd like to keep my account with Kmart open, but please delete any personal information you no longer need\.\n\n/);
-  assert.match(body, /\n\nMy details:\nName: Alex Nguyen\nEmail on the account: alex@example\.com\nMember number: AB123456\n\n/);
-  assert.match(body, /\n\nThat includes my marketing profile, saved payment cards, .* and any past records you aren't legally required to keep\.\n\n/);
-  assert.doesNotMatch(body.split('My details:')[1].split('\n\n')[1], /my name|email address/, 'what the account needs is not on the list');
-  assert.match(body, /stop sending me marketing, and stop sharing my information with third parties for marketing/);
-  assert.match(body, /let me know what you deleted, what you kept and why, and when the rest will be deleted\?/);
-  assert.match(body, /Thanks for your help,\nAlex Nguyen$/);
+  const body = DB.draft(BASE, f, 'strip', USER, {});
+  assert.match(body, /^Hi Kmart privacy team,\n\nI'm writing from the email address on my account, alex@example\.com\. My member number is AB123456\.\n\n/);
+  assert.match(body, /\n\nI want to keep my account open\. Please delete any personal information you no longer need, including:\n- my marketing profile\n- my saved payment cards\n- my phone number\n\n/, 'what we saw comes first');
+  assert.doesNotMatch(body, /- my name|- my email address|membership record/, 'what the account needs is not on the list');
+  assert.match(body, /\n\nPlease also stop all marketing to me and sharing my information for marketing\.\n\n/);
+  assert.match(body, /\n\nI'm making this request under Australian Privacy Principle 11\.2\. Please destroy or de-identify any personal information you no longer need\.\n\n/);
+  assert.match(body, /\n\nIf a law requires you to keep some records, please tell me which law and section, what you're keeping, and the date you'll delete it\. Please delete everything else\.\n\n/);
+  assert.match(body, /\n\nPlease treat this email as my request, even if you usually use a form\. To confirm it's me, please send a code to this address rather than asking for ID\.\n\n/);
+  assert.match(body, /\n\nPlease confirm in writing within 30 days what you deleted and what you kept\. If you need anything else, please ask in one reply\.\n\nThanks,\nAlex Nguyen$/);
 });
 
-test('delete everything closes the account and includes name and email', () => {
-  const body = DB.draft(KMART, facts({}), 'delete', USER, {});
-  assert.match(body, /^Hi Kmart privacy team,\n\nPlease close my account with Kmart and delete my personal information\.\n\nMy details:\nName: Alex Nguyen\nEmail on the account: alex@example\.com\n\n/);
-  assert.match(body, /Please delete everything you aren't legally required to keep, including my name, email address, .* and past records\./);
-  assert.equal(body.match(/legally required/g).length, 1, 'said once');
+test('delete everything closes the account, with a short list of what to delete', () => {
+  const body = DB.draft(BASE, facts({}), 'delete', USER, {});
+  assert.match(body, /^Hi Kmart privacy team,\n\nI'm writing from the email address on my account, alex@example\.com\.\n\nPlease close my account and delete all the personal information you hold about me, including:\n- my phone number\n- my addresses \(including old ones\)\n- my marketing profile\n\n/);
+  assert.equal(body.match(/^- /gm).length, 3, 'three items at most');
+  assert.ok(DB.wordCount(DB.draft(BASE, facts({ member: 'AB123456' }), 'delete', USER, {})) <= 166, 'no longer than the count EMAILS.md gives for the standard email');
 });
 
-test('guest checkout wording asks what they hold', () => {
-  const body = DB.draft(KMART, facts({ orders: 1 }), 'delete', USER, { guest: true });
-  assert.match(body, /I shopped with Kmart as a guest\. Please tell me what personal information you hold about me, then delete everything you aren't legally required to keep\./);
-  assert.match(body, /\nEmail I used: alex@example\.com\n/);
-  assert.doesNotMatch(body, /Member number|my account/);
+test('the same wording for everyone on our list, apart from the law line and the deadline', () => {
+  const au = DB.draft(BASE, facts({}), 'delete', USER, {});
+  const global = DB.draft(Object.assign({}, BASE, { region: 'global' }), facts({}), 'delete', USER, {});
+  assert.match(global, /\n\nPlease apply the same deletion rights you give your EU and UK users, on the same timeline\.\n\n/);
+  assert.match(global, /confirm in writing within one month what you deleted/);
+  assert.doesNotMatch(global, /Privacy Principle|OAIC|30 days/, 'nothing Australian is cited to a Global company');
+  assert.equal(global.replace(/Please apply[^\n]+/, '').replace('one month', ''), au.replace(/I'm making this request[^\n]+/, '').replace('30 days', ''));
+  const unlisted = DB.draft(Object.assign({}, BASE, { region: undefined }), facts({}), 'delete', USER, {});
+  assert.doesNotMatch(unlisted, /Privacy Principle|EU and UK/, 'no law is named without a region');
+});
+
+test('a filled field is never read as wording, and an empty one drops its line', () => {
+  const body = DB.draft(BASE, facts({}), 'delete', { name: '{email} [[x]]', email: 'alex@example.com' }, { member: '{name}' });
+  assert.match(body, /My member number is \{name\}\./);
+  assert.match(body, /Thanks,\n\{email\} \[\[x\]\]$/);
+  assert.doesNotMatch(DB.draft(BASE, facts({}), 'delete', USER, {}), /member number|\{|\[\[/);
+});
+
+test('guest checkout wording', () => {
+  const body = DB.draft(BASE, facts({ orders: 1, member: 'AB123456' }), 'delete', USER, { guest: true });
+  assert.match(body, /\n\nI checked out with you as a guest, using this email address, alex@example\.com\.\n\nPlease delete the personal information from my guest checkouts, including:\n/);
+  assert.doesNotMatch(body, /member number|close my account/i);
   assert.equal(DB.subjectFor('delete', true), 'Privacy request: please delete my guest checkout details');
 });
 
 test('the email is plain text a help desk can read anywhere: no curly quotes, dashes or links', () => {
   for (const choice of ['strip', 'delete']) {
-    const body = DB.draft(KMART, facts({ member: 'AB123456', savedCard: true, marketing: true, orders: 2 }), choice, USER, {});
+    const body = DB.withTag(DB.draft(KMART, facts({ member: 'AB123456', savedCard: true, marketing: true, orders: 2 }), choice, USER, {}));
     assert.match(body, /^[\x20-\x7e\n]+$/, 'plain ASCII');
     assert.doesNotMatch(body, /https?:|www\./);
-    assert.ok(body.length < 1100, choice + ' is ' + body.length + ' chars');
+    assert.ok(DB.wordCount(DB.withoutTag(body)) <= 180, choice + ' is ' + DB.wordCount(body) + ' words');
   }
 });
 
@@ -198,13 +218,35 @@ test('emails never contain card numbers, passwords, ID numbers or birth dates', 
   }
 });
 
-test('Stickybeak line is added only when switched on, once', () => {
+test('the Stickybeak line is always the last line, once, and goes back if it was deleted or moved', () => {
+  const LINE = 'This request was sent with Stickybeak.';
+  assert.equal(DB.tagLine(), LINE);
   const b = DB.draft(KMART, facts({}), 'strip', USER, {});
-  assert.ok(!b.includes(DB.TAG_LINE));
-  const tagged = DB.withTag(b, true);
-  assert.ok(tagged.endsWith('\n\n' + DB.TAG_LINE));
-  assert.equal(DB.withTag(b, false), b);
-  assert.equal(DB.TAG_LINE, 'Sent by me, from my own email, using Stickybeak.');
+  assert.ok(!b.includes(LINE), 'the draft a person edits has no line to delete');
+  const tagged = DB.withTag(b);
+  assert.ok(tagged.endsWith('\nAlex Nguyen\n\n' + LINE), 'on its own line after the name');
+  assert.equal(DB.withTag(tagged), tagged, 'never twice');
+  assert.equal(DB.withTag(LINE + '\n' + b + '\n\n  ' + LINE + '  \n\n'), tagged, 'moved or repeated: back to once, at the end');
+  assert.equal(DB.withTag(b.replace('Thanks,', LINE + '\nThanks,')), tagged);
+  assert.equal(DB.withoutTag(tagged), b);
+  assert.equal(DB.withTag.length, 1, 'no switch to turn it off');
+});
+
+test('checks before sending: length, numbers, blanks and the Stickybeak line', () => {
+  const ok = DB.withTag(DB.draft(KMART, facts({ member: 'AB123456' }), 'delete', USER, {}));
+  assert.deepEqual(DB.checkEmail(ok), []);
+  const codes = t => DB.checkEmail(t).map(p => p.code);
+  assert.deepEqual(codes(DB.withoutTag(ok)), ['line'], 'the line must be there');
+  assert.deepEqual(codes(DB.withTag(DB.withoutTag(ok) + ' word'.repeat(40))), ['words']);
+  assert.deepEqual(DB.checkEmail(DB.withTag('word '.repeat(180))), [], '180 is allowed, and the line is not counted');
+  assert.deepEqual(codes(DB.withTag('word '.repeat(181))), ['words']);
+  assert.deepEqual(DB.checkEmail(DB.withTag('word '.repeat(200)), { resend: true }), [], 'a resend carries the first email, so it may be longer');
+  assert.deepEqual(codes(DB.withTag('')), ['empty']);
+  for (const blank of ['Thanks,\n[Your name]', 'from {email}.', 'Hi [[x]]', '[add this, or delete this line]', '[your email address]']) assert.deepEqual(codes(DB.withTag('Hi. ' + blank)), ['blank'], blank);
+  for (const bad of ['My card is 4111 1111 1111 1111.', 'card number 4111111111111111', 'Passport number: N1234567', 'my licence no 12345678', 'Medicare 2123 45670 1', 'BSB 062-000 and account 12345678',
+    'Date of birth: 3 March 1990', 'DOB 03/03/1990', 'I was born on 3 March 1990', 'It is 03/03/1990.', 'My password is hunter2', 'PIN: 4821']) assert.deepEqual(codes(DB.withTag(bad)), ['number'], bad);
+  for (const fine of ['My member number is AB123456.', 'I emailed you on 18 December 2026 (DB-7K2Q9, your case number 21234839).', 'I sent it on 18/12/2026.', 'Privacy Principle 11.2, within 30 days.',
+    'Please delete copies of my ID and my saved payment cards.', 'under the AML/CTF Act and your licence', 'I applied in 2019.']) assert.deepEqual(DB.checkEmail(DB.withTag(fine)), [], fine);
 });
 
 test('facts mark what we found differently from what they might hold', () => {
@@ -250,8 +292,8 @@ test('the body is sent as readable text (quoted-printable), not base64, in lines
   const mime = DB.buildMime('privacy@kmart.com.au', 'Privacy request', body);
   const wire = mime.split('\r\n\r\n').slice(1).join('\r\n\r\n');
   assert.ok(wire.split('\r\n').every(l => l.length <= 76 && /^[\x20-\x7e]*$/.test(l)));
-  assert.ok(wire.includes('Please close my account with Kmart'), 'readable on the wire');
-  assert.doesNotMatch(wire, /=[0-9A-F]?\r\n[0-9A-F]/, 'an escape is never split across lines');
+  assert.ok(wire.includes('Please close my account and delete'), 'readable on the wire');
+  assert.doesNotMatch(wire, /=[0-9A-F]\r\n/, 'an escape is never split across lines');
   assert.equal(unQP(wire), body);
 });
 
@@ -332,10 +374,17 @@ test('buildMime: copies (Cc) and a business name on the To line', () => {
   assert.match(m, /^To: =\?UTF-8\?B\?[A-Za-z0-9+\/=]+\?= <x@smartrecruiters\.com>\r\n/, 'non-ASCII names are an encoded word, not quoted');
 });
 
-test('followUp resend: the original request with one line saying where it first went and why', () => {
+test('followUp resend (F7): the first email again under one line saying where it went and why', () => {
   const req = { ref: 'DB-7K2Q9', date: '2026-12-18' };
-  const orig = 'Hi Agency privacy team,\n\nPlease close my account with Agency and delete my personal information.\n\nThanks,\nAlex';
+  const orig = 'Hi Agency privacy team,\n\nPlease close my account and delete all the personal information you hold about me.\n\nThanks,\nAlex\n\nThis request was sent with Stickybeak.';
   const t = DB.followUp('resend', { name: 'Agency' }, { name: 'Alex', email: 'alex@example.com' }, req, { original: orig, was: 'hello@e.agency.example', why: 'marketing' });
-  assert.equal(t, 'Hi Agency privacy team,\n\nI first sent this request on 18 December 2026 to hello@e.agency.example, which turned out to be a marketing address, so I’m sending it to you to make sure it reaches the right team.\n\nPlease close my account with Agency and delete my personal information.\n\nThanks,\nAlex');
-  assert.match(DB.followUp('resend', { name: 'Agency' }, { name: 'Alex', email: 'alex@example.com' }, req, { why: 'left', was: 'kim@agency.example' }), /someone who has since left[\s\S]*close my account and delete my personal information/);
+  assert.equal(t, 'Hi Agency privacy team,\n\nOn 18 December 2026 I sent a privacy request (DB-7K2Q9) to hello@e.agency.example. That turned out to be a marketing address. So I\'m sending it to you as Agency\'s privacy contact.\n\nPlease close my account and delete all the personal information you hold about me.\n\nThanks,\nAlex');
+  assert.ok(DB.withTag(t).endsWith('Thanks,\nAlex\n\nThis request was sent with Stickybeak.'), 'the line stays last, once');
+  const why = w => DB.followUp('resend', { name: 'Agency' }, { name: 'Alex', email: 'alex@example.com' }, req, { original: orig, was: 'kim@agency.example', why: w });
+  assert.match(why('bounce'), /to kim@agency\.example\. It bounced\. So I'm sending/);
+  assert.match(why('left'), /The reply said that person has left\./);
+  assert.match(why('unread'), /The reply said that inbox isn't monitored\./);
+  assert.match(why('nonsense'), /That turned out to be the wrong place for it\./);
+  assert.match(DB.followUp('resend', { name: 'Agency' }, { name: 'Alex', email: 'alex@example.com' }, req, { why: 'left', was: 'not an address' }),
+    /^Hi Agency privacy team,\n\nOn 18 December 2026 I sent a privacy request \(DB-7K2Q9\)\. The reply said that person has left\.[\s\S]*Please close my account and delete all the personal information you hold about me\.[\s\S]*Thanks,\nAlex$/, 'no first email to hand: the request is restated');
 });

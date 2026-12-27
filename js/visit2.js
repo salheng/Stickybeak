@@ -349,7 +349,9 @@
   function personalBox(addr) { return !!addr && window.DBFind.isShared(String(addr).split('@')[1] || ''); }
   // The member number the person gave in the request, so the business never has to ask for it again.
   function memberIn(req) {
-    var m = req.sent && String(req.sent.text || '').match(/^Member number: ([^\r\n]{1,40})$/m);
+    // "My member number is X." in the current wording (customer, frequent flyer and so on too); "Member number: X" in the first one.
+    var text = req.sent ? String(req.sent.text || '') : '';
+    var m = text.match(/\bMy [A-Za-z ]{0,40}number is ([^\r\n]{1,40}?)\.(?:\s|$)/) || text.match(/^Member number: ([^\r\n]{1,40})$/m);
     return m ? DB.cleanHeader(m[1]) : '';
   }
   // Web addresses in a reply are only shown (never opened), and only when they're on the business's own site.
@@ -375,8 +377,8 @@
     var res = req.result, c = req.company;
     var last = req.sent ? isoDay(req.sent.date) : req.date; // a request sent again counts from the day it was re-sent
     var days = DB.daysSince(last > req.date ? last : req.date);
-    req.follow = null; req.followOn = false; req.note = ''; req.formOnly = false; req.resend = false; req.oaic = false; req.links = [];
-    var opts = { noAccount: !!c.synthetic, member: memberIn(req), ticket: res.ticket || '', ask: req.ask };
+    req.follow = null; req.followOn = false; req.note = ''; req.formOnly = false; req.formLink = ''; req.selfDone = false; req.resend = false; req.oaic = false; req.links = [];
+    var opts = { noAccount: !!c.synthetic, member: memberIn(req), ticket: res.ticket || '', ask: req.ask, auto: !!res.received, segment: req.segment || '' };
     if (redo(res)) {
       if (res.status === 'moved') {
         req.links = ownLinks(req, res);
@@ -392,27 +394,39 @@
       if (req.newAddress && req.sent) {
         req.resend = true; req.followOn = true;
         // The same request with one opening line saying where it first went, and why it's coming again.
-        req.follow = res.status === 'bounced' ? req.sent.text : DB.followUp('resend', c, S.user, req,
-          { original: req.sent.text, was: sentTo(req), why: res.status === 'weak' ? req.weak : res.kind === 'left' ? 'left' : 'unread', noAccount: opts.noAccount, ask: req.ask });
+        req.follow = DB.followUp('resend', c, S.user, req,
+          { original: req.sent.text, was: sentTo(req), noAccount: opts.noAccount, ask: req.ask, segment: opts.segment,
+            why: res.status === 'bounced' ? 'bounce' : res.status === 'weak' ? req.weak : res.kind === 'left' ? 'left' : res.kind === 'unmonitored' ? 'unread' : res.kind === 'wrong' ? 'wrong' : 'other' });
       } else if (res.status === 'weak') req.note = 'We don’t know their privacy email yet. Our list keeps growing, so check again later.';
       return;
     }
     if (req.missing && res.status === 'noreply') { req.note = 'We couldn’t find this request in your Sent mail, so we can’t chase it up from here.'; return; }
     if (res.status === 'needs') {
       req.links = ownLinks(req, res);
-      if (res.need === 'form' && c.requestFormUrl) { req.formOnly = true; req.follow = formText(req); return; }
       opts.asked = res.asked || [];
       req.follow = DB.followUp(res.need || 'info', c, S.user, req, opts);
       req.followOn = res.need !== 'self';
       if (res.need === 'confirm') req.note = 'They’re asking you to confirm before they go ahead. This reply says yes.';
-      else if (res.need === 'self') req.note = 'They say you can do this yourself in your account or app. That’s usually the quickest way. If you can’t sign in any more, tick the follow-up and we’ll ask them to do it.';
-      else if (res.need === 'info' && DB.hasBlanks(req.follow)) req.note = 'They asked for more details: ' + opts.asked.join(', ').toLowerCase() + '. Fill them in below, or delete any line you’d rather not give.';
-      else if (res.need === 'form') req.note = 'They pointed to a form. This asks them to handle it from your email instead.';
+      else if (res.need === 'self') {
+        // Nothing goes until they've deleted it themselves and ticked the box: the follow-up says they have.
+        req.selfDone = true;
+        req.note = 'They say you can delete this yourself in your account or app. Do that first' + (!c.synthetic && c.deletePageUrl ? ', using the link below' : '') +
+          '. Then tick the box, and this asks them to confirm that what they hold outside your account is gone too.';
+      }
+      else if (res.need === 'id') req.note = 'They asked for proof of identity. This offers another way to confirm it’s you. Never send ID by email.';
+      else if (res.need === 'info') req.note = opts.asked.length ? 'They asked for more details: ' + opts.asked.join(', ').toLowerCase() + '. This gives them what we know. Add anything else you’re happy to share, but never ID numbers, card numbers or your date of birth.' :
+        'They couldn’t find you or need more details. This gives them what we know.';
+      else if (res.need === 'form') {
+        // The form link sits next to the follow-up, so the person can use it instead.
+        req.formLink = !c.synthetic && c.requestFormUrl ? c.requestFormUrl : '';
+        req.note = 'They pointed to a form. This asks them to handle it from your email instead.' + (req.formLink ? ' Or use their form: the link is below.' : '');
+      }
     } else if (res.status === 'refused') {
       opts.law = !!res.law;
       req.follow = DB.followUp('refused', c, S.user, req, opts);
       req.followOn = true;
-      if (res.law) req.note = 'They say the law makes them keep some records. That can be true: lenders, banks and betting sites must keep records for years. This asks them to delete everything else now, and the rest when the time is up.';
+      req.note = res.law ? 'They say the law makes them keep some records. That can be true: lenders, banks and betting sites must keep records for years. This asks which law, what they’re keeping and until when, and to delete everything else.' :
+        'They said no without giving a reason. This asks again, and asks for the legal basis in writing.';
     } else if (res.status === 'promised') {
       var since = res.reply ? Math.floor((Date.now() - res.reply.date) / DAY) : days;
       if (since >= 30) { req.follow = DB.followUp('promised', c, S.user, req, opts); req.followOn = true; }
@@ -421,8 +435,8 @@
       req.note = 'They deleted what they could and say the law makes them keep some records for now.';
     } else if (res.status === 'noreply') {
       if (!c.privacyEmail) { req.formOnly = !!c.requestFormUrl; req.follow = req.formOnly ? formText(req) : null; req.note = req.formOnly ? 'They take requests through a web form.' : ''; return; }
-      // A business that gave a ticket number has it in a queue: give it two weeks before nudging.
-      var wait = res.received ? 14 : 7;
+      // One chase-up, at day 30, whether they sent an automatic reply or nothing at all.
+      var wait = 30;
       if (days >= wait) {
         req.follow = DB.followUp('chase', c, S.user, req, opts);
         req.followOn = !personalBox(sentTo(req));
@@ -430,15 +444,14 @@
       } else req.note = (res.received ? 'They’ve logged it' + (res.ticket ? ' (their reference ' + res.ticket + ')' : '') + '. ' : '') +
         'It’s only been ' + plural(Math.max(days, 0), 'day', 'days') + '. You can chase them up after ' + wait + ' days.';
     }
-    if ((res.status === 'refused' || res.status === 'noreply' || res.status === 'promised') && DB.daysSince(req.date) >= 30) {
+    // The OAIC is the regulator for Australian companies on our list. Government and education answer to others.
+    if ((res.status === 'refused' || res.status === 'noreply' || res.status === 'promised') && DB.daysSince(req.date) >= 30 && DB.regionOf(c) === 'AU' && c.segment !== 'gov_edu') {
       req.oaic = true;
     }
   }
 
-  function formText(req) {
-    return 'Hi ' + req.company.name + ' privacy team,\n\nI emailed you on ' + A.formatDate(req.date) + ' with a privacy request (' + req.ref + '). I’m following up through your form.\n\nI’m writing about the account under this email address, ' + S.user.email +
-      '. Please delete any personal information you no longer need, and confirm what you deleted, what you kept, why and for how long.\n\nThanks,\n' + (S.user.name || '[Your name]');
-  }
+  // Text to paste into a company's own form.
+  function formText(req) { return DB.followUp('webform', req.company, S.user, req, { noAccount: !!req.company.synthetic, segment: req.segment || '' }); }
 
   /* ---------- Show results ---------- */
 
@@ -541,17 +554,23 @@
     if (req.note) row.append(el('p', { class: 'meta', text: req.note }));
     if (req.oaic) row.append(el('p', { class: 'meta' }, 'It’s been over 30 days. If they refuse or ignore you, you can complain to the ',
       el('a', { href: 'https://www.oaic.gov.au/privacy/privacy-complaints', target: '_blank', rel: 'noreferrer', text: 'OAIC' }), ', the privacy regulator.'));
+    if (req.selfDone && !req.company.synthetic && req.company.deletePageUrl) row.append(el('div', { class: 'btnrow' },
+      el('a', { class: 'btn sm', href: req.company.deletePageUrl, target: '_blank', rel: 'noreferrer', text: 'Open their delete page' })));
+    if (req.formLink) row.append(el('div', { class: 'btnrow' },
+      el('a', { class: 'btn sm', href: req.formLink, target: '_blank', rel: 'noreferrer', text: 'Open their web form' }),
+      A.copyBtn('Copy text to paste', DB.withTag(formText(req)))));
     if (req.follow && req.formOnly) {
       row.append(el('div', { class: 'btnrow' },
         el('a', { class: 'btn sm', href: req.company.requestFormUrl, target: '_blank', rel: 'noreferrer', text: 'Open their web form' }),
-        A.copyBtn('Copy text to paste', req.follow)));
+        A.copyBtn('Copy text to paste', DB.withTag(req.follow))));
     } else if (req.follow) {
       var tid = 'fu-' + req.ref;
       var sentState = V.followSent[req.ref];
       row.append(el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: req.followOn, disabled: !!sentState,
-        onchange: function (e) { req.followOn = e.target.checked; updateActs(); } }), el('span', { text: req.resend ? 'Send the request again to ' + req.newAddress : 'Send this follow-up' })));
+        onchange: function (e) { req.followOn = e.target.checked; updateActs(); } }), el('span', { text: req.resend ? 'Send the request again to ' + req.newAddress : req.selfDone ? 'I\u2019ve deleted it. Send this follow-up' : 'Send this follow-up' })));
       row.append(el('label', { class: 'vh', for: tid, text: 'Follow-up to ' + c.name }));
       row.append(el('textarea', { id: tid, value: req.follow, readOnly: !!sentState, oninput: function (e) { req.follow = e.target.value; req.edited = true; } }));
+      row.append(el('p', { class: 'tagprev' }, 'Always added as the last line: ', el('b', { text: DB.tagLine() })));
       row.append(el('p', { class: 'status' + (sentState === 'sent' ? ' ok' : sentState ? ' bad' : ''), role: 'status',
         text: sentState ? statusText(sentState) : '' }));
     }
@@ -607,10 +626,11 @@
     if (!list.length || (V.queue && V.queue.running)) return;
     if (!S.user.name) { $('checkErr').textContent = 'Add your name first, so the follow-ups are signed.'; var n = $('v2Name'); if (n) n.focus(); return; }
     if (A.needShareChoice($('checkShare'))) { $('checkErr').textContent = 'Please answer “Help make Stickybeak better?” first.'; return; }
-    var blank = list.filter(function (r) { return !r.resend && DB.hasBlanks(r.follow); })[0];
-    if (blank) {
-      $('checkErr').textContent = 'The reply to ' + blank.company.name + ' still has a line marked “[add this…]”. Fill it in or delete the line, then send.';
-      var ta = $('fu-' + blank.ref); if (ta) ta.focus();
+    // Every follow-up is checked before it can go: length, no ID or card numbers, no blanks, and the Stickybeak line.
+    var stuck = list.filter(function (r) { return DB.checkEmail(DB.withTag(r.follow), { resend: r.resend }).length; })[0];
+    if (stuck) {
+      $('checkErr').textContent = 'The follow-up to ' + stuck.company.name + ' can’t be sent yet. ' + DB.checkEmail(DB.withTag(stuck.follow), { resend: stuck.resend }).map(function (p) { return p.text; }).join(' ');
+      var ta = $('fu-' + stuck.ref); if (ta) ta.focus();
       return;
     }
     var items = list.map(function (req) {
@@ -618,7 +638,7 @@
       var test = DEMO ? null : DB.testRecipient(CFG.TEST_RECIPIENT, S.user.email);
       var to = test !== null ? test : req.resend ? req.newAddress : req.company.privacyEmail;
       var subject = req.resend ? DB.cleanHeader(req.sent.subject) : DB.reSubject(req.sent ? req.sent.subject : DB.subjectFor(req.ask === 'strip' ? 'strip' : 'delete', req.ask === 'guest', req.ref, !!req.company.synthetic));
-      return { key: req.ref + ':followup:' + new Date().toISOString().slice(0, 10), req: req, to: to, subject: subject, body: req.follow,
+      return { key: req.ref + ':followup:' + new Date().toISOString().slice(0, 10), req: req, to: to, subject: subject, body: DB.withTag(req.follow),
         thread: t, replyTo: DB.replyToList(S.user.email, A.shareAddress()) };
     });
     var go = function () {

@@ -13,7 +13,8 @@
       id: id, name: name, type: type, domains: [id + '.example'],
       privacyEmail: 'privacy@' + id + '.example', privacyPolicyUrl: 'https://' + id + '.example/privacy',
       checkedOn: null, deletePageUrl: null, requestFormUrl: null, requestMethod: 'email',
-      sensitive: false, warning: '', demo: true
+      // Made-up companies get the standard Australian wording, so the demo shows the real email.
+      sensitive: false, warning: '', demo: true, region: 'AU'
     }, opts);
   }
 
@@ -74,7 +75,7 @@
     ['voltcave', 'guest', 3, 'sent', 'none'],
     ['ironyard', 'delete', 20, 'failed', 'none'],
     ['harbourview', 'delete', 20, 'sent', 'bounce'],
-    ['stepstone', 'delete', 20, 'sent', 'none'],
+    ['stepstone', 'delete', 35, 'sent', 'none'],
     ['boltshed', 'delete', 20, 'sent', 'moved'],
     ['marlowefinch', 'delete', 20, 'sent', 'confirm'],
     ['deskdot', 'guest', 20, 'sent', 'promised'],
