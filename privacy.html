@@ -13,7 +13,7 @@
 <header class="top"><div class="wrap"><div class="logo"><a href="./" aria-label="Stickybeak"><img class="birdmark" src="brand/stickybeak-mark.png" alt="" width="68" height="34">Sticky<span>beak</span></a></div></div></header>
 <main class="wrap doc">
 <h1 class="small">Privacy policy</h1>
-<p>Last updated 21 December 2026.</p>
+<p>Last updated 27 December 2026.</p>
 <h2>The short version</h2>
 <ul>
 <li>We don't have an account system, and no server of ours ever sees your emails or your Gmail access.</li>
@@ -32,7 +32,21 @@
 <li><strong>Manage labels</strong> (gmail.labels) and <strong>basic settings</strong> (gmail.settings.basic). Only when you press Send, to make a "Stickybeak" label and two kinds of filter that move replies out of your inbox: one for mail sent to your +stickybeak address, and one for mail whose subject carries the reference of a request you sent (like DB-7K2Q9). The filters keep working after our access ends. You can delete them in Gmail under Settings, See all settings, Filters and blocked addresses.</li>
 </ul>
 <p>In limited mode we ask for gmail.metadata instead of gmail.readonly. We read the sender, recipient, subject and date of your emails, and can't open the emails themselves or search them.</p>
+<p>We don't sell what we read from Gmail, and we don't share it with or transfer it to anyone. The only information that ever leaves your browser is what's listed under "What we keep", and only if you choose those features. Nothing from your Gmail is used to develop, improve or train AI or machine-learning models.</p>
 <p>Your browser talks to Google directly. Stickybeak's use of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.</p>
+</details>
+<details class="sec" open>
+<summary><h2>How we protect your information</h2></summary>
+<p>The main protection is that we don't collect it. What Stickybeak reads from Gmail is handled in your browser and never reaches a server of ours, so we hold no copy that could be leaked, sold or handed over.</p>
+<ul>
+<li><strong>Encrypted in transit.</strong> This site is served only over HTTPS, and your browser talks to Google over HTTPS (TLS) for every read and send.</li>
+<li><strong>Nothing stored.</strong> What we read from your email, and the access key from Google, are held in the page's memory only. They are never written to cookies, local storage, a database or a log, and are gone when you close the tab or press "Wipe this page".</li>
+<li><strong>Short-lived access.</strong> We ask for each permission only at the moment it's needed, and ask Google to cancel the access key when you finish. We never receive a long-lived (refresh) key, so we can't reach your mailbox once you've left.</li>
+<li><strong>A locked-down page.</strong> A content security policy lets the page run only our own code and Google's sign-in code, and connect only to the services named in this policy. There are no ad, analytics or tracking scripts that could see your email.</li>
+<li><strong>No human access.</strong> Because your email never leaves your browser, nobody at Stickybeak can read it. The one exception is shared replies, described below, which you have to switch on.</li>
+<li><strong>The little our service keeps.</strong> If you choose check-in reminders or shared replies, that information is sent over HTTPS, encrypted where it's stored, open only to the person who runs Stickybeak, and deleted on the schedule given below.</li>
+</ul>
+<p>If we ever learn that information about you was exposed, we'll tell you and the Office of the Australian Information Commissioner as the law requires.</p>
 </details>
 <details class="sec">
 <summary><h2>What we keep</h2></summary>
