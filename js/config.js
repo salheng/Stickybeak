@@ -10,7 +10,7 @@ window.DELETEBOT_CONFIG = Object.freeze({
   // Register it in Microsoft Entra: "Accounts in any organizational directory and personal
   // Microsoft accounts", platform "Single-page application", redirect URI
   // http://localhost:8080/ms-done.html. Delegated permissions: User.Read, Mail.Read, Mail.Send.
-  MICROSOFT_CLIENT_ID: '',
+  MICROSOFT_CLIENT_ID: 'eca446fb-458b-4128-965d-32d6046ba2a2',
   // Most Outlook emails to list (newest first). Listing is cheap: 1,000 per request.
   MAX_OUTLOOK_MESSAGES: 1000000,
 

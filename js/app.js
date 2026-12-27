@@ -869,7 +869,9 @@
     var text;
     if (sc.complete && !sc.stopped && !sc.error) {
       $('liveSub').textContent = 'All ' + sc.total.toLocaleString('en-AU') + ' emails checked';
-      text = n ? 'That’s everyone we found. Let’s clean it up.' : 'We checked every email and didn’t find any businesses.';
+      text = n ? 'That’s everyone we found. Let’s clean it up.' :
+        !sc.total ? 'This ' + MAIL() + ' mailbox has no emails in it. If you expected some, disconnect and sign in with the address you get your email at.' :
+        'We checked every email and didn’t find any businesses.';
     } else {
       $('liveSub').textContent = checked + ' checked';
       var why = sc.stopped ? 'You stopped the scan' : sc.error && sc.error.code === 'rate' ? MAIL() + ' asked us to stop' : sc.error && sc.error.code === 'auth' ? CO() + ' ended our access' :
@@ -898,6 +900,25 @@
   function scanStatsText() {
     var sc = S.scan, st = (S.gmail && S.gmail.stats) || {}, p1 = sc.phase1Stats || {}, r = sc.result || {};
     var secs = function (a, b) { return a && b ? Math.round((b - a) / 1000) + ' s' : 'n/a'; };
+    var slow = 'Times ' + MAIL() + ' asked us to slow down: ' + (st.slowdowns || 0) + (st.slowdowns ? ' (' + Object.keys(st.reasons || {}).map(function (k) { return k + ' x' + st.reasons[k]; }).join(', ') + ')' : '');
+    // Outlook lists the mailbox once and answers searches from that list, so Gmail's quota and speed lines don't apply.
+    if (MS()) return [
+      'Emails in mailbox: ' + sc.total,
+      'Emails accounted for: ' + sc.accounted + (sc.complete && !sc.stopped && !sc.error ? ' (complete)' : ' (not complete)'),
+      'Requests to list the mailbox: ' + (st.listed || 0) + ' (up to 1,000 emails each)',
+      'Other requests: ' + (st.reads || 0) + ' emails opened (unsubscribe check, attachment names, member numbers), ' + (st.other || 0) + ' other',
+      'Searches answered from the list, no request: ' + (st.searches || 0),
+      'Step 1, our ' + (sc.known || 0) + ' companies: ' + secs(sc.started, sc.ready),
+      'Step 2, everyone else: ' + secs(sc.ready || sc.started, sc.ended),
+      'Total time: ' + secs(sc.started, sc.ended),
+      'Senders: ' + (r.senders || 0) + ', bulk senders not read further: ' + (r.bulk || 0),
+      'Searches that missed the email that led to them: ' + (r.notCovered || 0),
+      'Emails skipped as unreadable: ' + (r.skipped || 0),
+      slow,
+      'Time spent paused for Outlook: ' + Math.round((st.pausedMs || 0) / 1000) + ' s',
+      'Outlook’s message: ' + (st.message || 'none'),
+      'Requests at once: ' + ((S.gmail && S.gmail.concurrency) || 4)
+    ].join('\n');
     return [
       'Emails in mailbox: ' + sc.total,
       'Emails accounted for: ' + sc.accounted + (sc.complete && !sc.stopped && !sc.error ? ' (complete)' : ' (not complete)'),
@@ -910,7 +931,7 @@
       'Message id times matched real dates: ' + ((r.idCheck || {}).ok || 0) + ' of ' + ((r.idCheck || {}).n || 0) + ' checked',
       'Searches that missed the email that led to them: ' + (r.notCovered || 0),
       'Emails skipped as unreadable: ' + (r.skipped || 0),
-      'Times ' + MAIL() + ' asked us to slow down: ' + (st.slowdowns || 0) + (st.slowdowns ? ' (' + Object.keys(st.reasons || {}).map(function (k) { return k + ' x' + st.reasons[k]; }).join(', ') + ')' : ''),
+      slow,
       'Slowest speed: ' + Math.round(st.slowestRate || 0) + ' requests a second, speed at the end: ' + Math.round((S.gmail && S.gmail.rate) || 0),
       'Time spent paused for ' + MAIL() + ': ' + Math.round((st.pausedMs || 0) / 1000) + ' s, timed waits Gmail asked for: ' + (st.penalties || 0),
       MAIL() + '\u2019s message: ' + (st.message || 'none'),
@@ -1761,9 +1782,24 @@
           setSendButtons(true);
           return;
         }
-        takeToken('microsoft', t.accessToken, t.expiresIn);
-        setConn();
-        then();
+        // The Microsoft window lets people switch account. Sending from a mailbox we didn't scan would put
+        // someone else's name to these requests, so the new key is only kept if it's for the same address.
+        var scanned = String(S.user.email || '').toLowerCase();
+        new window.OutlookClient({ getToken: function () { return t.accessToken; } }).profile().then(function (p) {
+          if (!MS()) return;
+          if (!scanned || String(p.emailAddress || '').toLowerCase() !== scanned) {
+            $('sendErr').textContent = 'That was a different Microsoft account, so nothing was sent. Press Try again and choose ' + (S.user.email || 'the account you scanned') + '.';
+            setSendButtons(true);
+            return;
+          }
+          takeToken('microsoft', t.accessToken, t.expiresIn);
+          setConn();
+          then();
+        }, function () {
+          if (!MS()) return;
+          $('sendErr').textContent = "We couldn't confirm which Microsoft account that was, so nothing was sent. Press Try again.";
+          setSendButtons(true);
+        });
       }, function (err) {
         if (!finishSignIn(id) || (err && err.type === 'busy')) return;
         $('sendErr').textContent = msError(err, 'send'); setSendButtons(true);

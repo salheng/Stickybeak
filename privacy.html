@@ -16,7 +16,7 @@
 <p>Last updated 21 December 2026.</p>
 <h2>The short version</h2>
 <ul>
-<li>We don't have an account system, and no server of ours ever sees your emails or your Gmail access.</li>
+<li>We don't have an account system, and no server of ours ever sees your emails or your Gmail or Outlook access.</li>
 <li>Everything Stickybeak reads from your inbox stays in this browser tab and is gone when you close it or press "Wipe this page".</li>
 <li>Nothing is saved to your device: no cookies, local storage or other browser storage.</li>
 <li>We don't use analytics, ads, error-logging services or outside AI.</li>
@@ -33,6 +33,18 @@
 </ul>
 <p>In limited mode we ask for gmail.metadata instead of gmail.readonly. We read the sender, recipient, subject and date of your emails, and can't open the emails themselves or search them.</p>
 <p>Your browser talks to Google directly. Stickybeak's use of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements.</p>
+</details>
+<details class="sec">
+<summary><h2>If you connect Outlook</h2></summary>
+<p>This covers Outlook.com, Hotmail, Live and Microsoft 365 mailboxes. You sign in with Microsoft in a pop-up window, and Microsoft gives this page a temporary access key. It's kept in the page's memory only, never saved and never sent to us. Microsoft doesn't let a site like ours cancel the key early. When you finish, press Stop, or press Disconnect Outlook, we delete our copy, and the key stops working on its own within about 90 minutes. To remove Stickybeak straight away, use your Microsoft account's app permissions at account.microsoft.com/privacy/app-access, or My Apps at myapplications.microsoft.com for a work or school account.</p>
+<p>We ask for these permissions, each only when it's needed:</p>
+<ul>
+<li><strong>Read your profile</strong> (User.Read). Only to learn the email address you signed in with.</li>
+<li><strong>Read your email</strong> (Mail.Read). We ask Microsoft for a list of your emails with the sender, recipients, subject and date of each, leaving out Drafts, Deleted Items and Junk. The list stays in this browser tab, and we find companies from it. For each sender we check once whether its email has an unsubscribe link. For companies we can contact, we open a few emails to look for a membership number. We don't open emails from banks, insurers or health providers. For businesses outside our list, we also read the file names of attachments on emails you sent them. We don't open the attachments.</li>
+<li><strong>Send email</strong> (Mail.Send). Only when you press Send, and only for the emails you reviewed, from your address, one at a time. If you choose a different Microsoft account at that point, nothing is sent.</li>
+</ul>
+<p>We don't create folders or rules in your Outlook mailbox, and we don't keep access after sending. Replies come to your inbox. Checking your replies on a later visit, the summary email and check-in reminders aren't available for Outlook yet.</p>
+<p>Your browser talks to Microsoft directly.</p>
 </details>
 <details class="sec">
 <summary><h2>What we keep</h2></summary>
@@ -52,7 +64,7 @@
 <p>We add our review address as a second reply address, so companies' replies also come to our team. We read them by hand to write stronger requests, note only the lesson, and never sell them or use them to train AI. An automatic job permanently deletes every reply within 7 days, including from the bin. If you say no, our address appears nowhere in your emails. We ask again each visit.</p>
 </details>
 <details class="sec">
-<summary><h2>If you don't connect Gmail</h2></summary>
+<summary><h2>If you don't connect Gmail or Outlook</h2></summary>
 <p>The name, email and membership numbers you type stay on the page. Your own email app sends the emails.</p>
 </details>
 <details class="sec">
@@ -63,6 +75,7 @@
 <summary><h2>Other services your browser contacts</h2></summary>
 <ul>
 <li><strong>Google</strong>, for sign-in and for reading and sending your email, as described above.</li>
+<li><strong>Microsoft</strong>, if you connect Outlook, for sign-in and for reading and sending your email, as described above.</li>
 <li><strong>Have I Been Pwned</strong>. To show whether a company on your list has had a data breach, your browser downloads its public list of breaches. Nothing about you or your email is sent with that request, though like any website it can see your IP address.</li>
 </ul>
 </details>

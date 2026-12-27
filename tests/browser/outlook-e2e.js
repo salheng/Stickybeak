@@ -42,7 +42,7 @@ function fakeGraph(msgs, me) {
     state.calls.push(method + ' ' + url);
     const u = new URL(url), p = u.pathname.replace('/v1.0/me', '');
     let m;
-    if (p === '') return [200, { mail: me, userPrincipalName: me }];
+    if (p === '') return [200, { mail: state.me || me, userPrincipalName: state.me || me }];
     if ((m = p.match(/^\/mailFolders\/(\w+)$/))) return [200, { id: folders[m[1]] }];
     if (p === '/messages') {
       const skip = +(u.searchParams.get('$skip') || 0), size = 100;
@@ -219,6 +219,28 @@ const cfg = { GOOGLE_CLIENT_ID: '', MICROSOFT_CLIENT_ID: '00000000-test', SENDIN
     check(stored === 0, 'nothing stored');
     check(!(await page.evaluate(() => JSON.stringify(DBApp.state()).includes('NEVER-KEEP'))), 'refresh token never kept');
     check(errors.length === 0, 'console errors: ' + errors.join(' / '));
+    await ctx.close();
+  }
+
+  /* ---------- A different Microsoft account chosen in the send window: nothing is sent ---------- */
+  {
+    const graph = fakeGraph(testMessages(), 'alex@example.com');
+    const { page, errors, ctx } = await newPage(browser, { config: Object.assign({}, cfg, { SENDING_ENABLED: true, TEST_RECIPIENT: 'me@example.net' }) });
+    const auth = await mockMicrosoft(ctx, graph);
+    await page.goto(BASE);
+    await via(page, '#connectMs');
+    await page.waitForSelector('#liveDone:not([hidden])', { timeout: 60000 });
+    await page.click('#toReview');
+    await page.click('#toConfirm');
+    graph.me = 'someone-else@example.com';
+    await page.click('#confSend');
+    await page.waitForSelector('#send:not([hidden])');
+    await page.waitForFunction(() => /different Microsoft account/.test(document.querySelector('#sendErr').textContent), null, { timeout: 15000 });
+    check(graph.sent.length === 0, 'other account in the send window: nothing sent');
+    check((await page.textContent('#sendErr')).includes('alex@example.com'), 'says which account to choose');
+    check(auth.asked.length === 2, 'send was asked once');
+    graph.me = '';
+    check(errors.length === 0, 'other-account console errors: ' + errors.join(' / '));
     await ctx.close();
   }
 
