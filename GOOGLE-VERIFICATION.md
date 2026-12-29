@@ -173,3 +173,25 @@ gmail.settings.basic: used once, when the user presses Send, to create filters t
 
 Both acknowledgements were ticked, including the one about the CASA security assessment. The additional
 info box argued that Gmail data is only processed in the user's browser.
+
+## 10. Google's first review and the resubmission (27 to 28 December 2026)
+
+Google replied on 27 December with three items:
+
+1. The privacy policy had no data protection mechanisms for sensitive data.
+2. They suggested `gmail.readonly` alone, and asked for "Confirming narrower scopes" or "Unable to use narrower scopes" with a justification.
+3. A scope discrepancy: they saw only `gmail.readonly` requested by the app, against three scopes in the console.
+
+What was done:
+
+- Privacy policy: added "How we protect your information", plus a paragraph saying Gmail data isn't sold, shared or transferred, or used to train AI. Deployed 27 December.
+- Scopes: no code or console change. The code requests four scopes on two consent screens (`gmail.readonly` at Connect; `gmail.send`, `gmail.labels` and `gmail.settings.basic` at Send), and the Data access page lists the same four. The reviewer saw one scope because the first video never reached the second consent screen: the only company selected took requests by web form, so the box said "Send 0 emails" and send permission was never asked for.
+- New video: https://youtu.be/i8LAaOY6THk (replaces https://youtu.be/0isfNsZUjmw). First consent 0:08, client ID 1:00, second consent 1:28, request sent 1:40, Stickybeak label 1:44, access revoked 2:00.
+- Resubmitted in Cloud Console on 28 December, and replied to Google's email with "Unable to use narrower scopes", the incremental authorization explanation and the timestamps above.
+
+Known gaps in the new video, in case Google comes back:
+
+- It does not show Settings, Filters and blocked addresses, so `gmail.settings.basic` isn't shown in use. A short clip of that page answers it.
+- The second consent screen appears over an unrelated search tab, and the first account chooser lists other Google accounts.
+
+For any future recording: pick a company that takes requests by email before pressing Send, stay on the Stickybeak tab during sign-in, use a browser profile with one Google account, and show the Filters page.
