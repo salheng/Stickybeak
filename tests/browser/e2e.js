@@ -8,6 +8,7 @@ const EXE = process.env.HOME + '/Library/Caches/ms-playwright/chromium-1243/chro
 
 let failures = 0, passes = 0;
 // One Connect button on the page; where the email lives is chosen in the window it opens.
+const SITE_CONFIG = (() => { const w = {}; new Function('window', require('fs').readFileSync(require('path').resolve(__dirname, '../../js/config.js'), 'utf8'))(w); return w.DELETEBOT_CONFIG; })();
 async function via(page, sel) { await page.click('#connectEmail'); await page.click(sel); }
 function check(ok, label) { if (ok) passes++; else { failures++; console.log('FAIL', label); } }
 
@@ -72,7 +73,8 @@ async function newPage(browser, opts = {}) {
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   page.on('request', r => requests.push(r.url()));
-  if (opts.config) await page.route('**/js/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.DELETEBOT_CONFIG=Object.freeze(' + JSON.stringify(opts.config) + ');' }));
+  const config = opts.config || Object.assign({}, SITE_CONFIG, { GMAIL_ONLY: false }); // the tests cover every way in, live or not
+  await page.route('**/js/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.DELETEBOT_CONFIG=Object.freeze(' + JSON.stringify(config) + ');' }));
   return { ctx, page, errors, requests };
 }
 

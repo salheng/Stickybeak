@@ -14,6 +14,10 @@ window.DELETEBOT_CONFIG = Object.freeze({
   // Most Outlook emails to list (newest first). Listing is cheap: 1,000 per request.
   MAX_OUTLOOK_MESSAGES: 1000000,
 
+  // On: the connect window offers Gmail only. Outlook, Yahoo, iCloud and "Something else" stay built
+  // but hidden until they are live. Turn off to show them all again.
+  GMAIL_ONLY: true,
+
   // On: emails are really sent, from the person's own mailbox, to each company's privacy address.
   // Off: the whole journey runs and shows what would have been sent, but nothing is sent.
   SENDING_ENABLED: true,

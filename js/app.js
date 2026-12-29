@@ -468,6 +468,15 @@
   $('connectDlg').addEventListener('close', function () { closeTip(); });
   function closeConnect() { if ($('connectDlg').open) $('connectDlg').close(); }
   $('connect').onclick = function () { closeConnect(); if (!signing) connectGmail(); };
+  // Gmail only, until the other ways in are live: hide them, and don't name them in the notes.
+  if (CFG.GMAIL_ONLY) (function () {
+    var kids = $('connectDlg').querySelector('.dlg').children, firstList = $('connect').parentNode, after = false;
+    for (var i = 0; i < kids.length; i++) { if (after) kids[i].hidden = true; if (kids[i] === firstList) after = true; }
+    $('connectMs').hidden = true;
+    $('tipAuto').textContent = $('tipAuto').textContent.replace('Google or Microsoft', 'Google');
+    document.querySelector('[aria-controls="tipAuto"]').setAttribute('aria-label', 'More about: connecting Gmail');
+    $('tipKeep').textContent = $('tipKeep').textContent.replace('Gmail or Outlook', 'Gmail');
+  })();
 
   /* ---------- Microsoft sign-in (Outlook.com, Hotmail, Live, Microsoft 365). Token in memory only. ---------- */
 
@@ -1714,7 +1723,7 @@
     $('keepShare').hidden = !REVIEW;
     var n = [$('keepSum'), $('keepCheck'), $('keepShare')].filter(function (li) { return !li.hidden; }).length;
     if (n === 3) return;
-    var never = 'Your emails, the companies we find and your Gmail or Outlook access never reach us.';
+    var never = 'Your emails, the companies we find and your ' + (CFG.GMAIL_ONLY ? 'Gmail' : 'Gmail or Outlook') + ' access never reach us.';
     $('tipKeep').textContent = n ? never + ' There ' + (n === 1 ? 'is one exception, and it is' : 'are two exceptions, and each is') + ' your choice.' : never + ' We have no server that receives anything about you.';
     if (!n) { $('keep').firstChild.textContent = 'We keep nothing'; $('keepSum').parentNode.hidden = true; }
   })();

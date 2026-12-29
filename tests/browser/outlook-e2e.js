@@ -9,6 +9,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const EXE = process.env.HOME + '/Library/Caches/ms-playwright/chromium-1243/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
 let passes = 0, failures = 0;
 // One Connect button on the page; where the email lives is chosen in the window it opens.
+const SITE_CONFIG = (() => { const w = {}; new Function('window', require('fs').readFileSync(require('path').resolve(__dirname, '../../js/config.js'), 'utf8'))(w); return w.DELETEBOT_CONFIG; })();
 async function via(page, sel) { await page.click('#connectEmail'); await page.click(sel); }
 function check(ok, label) { if (ok) passes++; else { failures++; console.log('FAIL', label); } }
 
@@ -120,7 +121,8 @@ async function newPage(browser, opts = {}) {
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   ctx.on('request', r => requests.push(r.url()));
-  if (opts.config) await ctx.route('**/js/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.DELETEBOT_CONFIG=Object.freeze(' + JSON.stringify(opts.config) + ');' }));
+  const config = opts.config || Object.assign({}, SITE_CONFIG, { GMAIL_ONLY: false }); // the tests cover every way in, live or not
+  await ctx.route('**/js/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.DELETEBOT_CONFIG=Object.freeze(' + JSON.stringify(config) + ');' }));
   await ctx.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'text/javascript', body: 'window.google={accounts:{oauth2:{}}};' }));
   await ctx.route('https://haveibeenpwned.com/**', r => r.fulfill({ contentType: 'application/json', headers: CORS, body: '[]' }));
   return { ctx, page, errors, requests };
