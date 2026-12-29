@@ -680,7 +680,7 @@
     clear($('grid'));
     $('liveCount').textContent = '0'; $('liveWord').textContent = 'companies found so far';
     $('liveSub').textContent = 'Starting'; $('findLine').textContent = '';
-    $('liveDone').hidden = true; $('scanStats').hidden = true; $('liveSpin').hidden = false; $('stop').hidden = false; $('seeList').hidden = true; $('readyText').hidden = true;
+    $('liveDone').hidden = true; $('scanStats').hidden = true; $('liveSpin').hidden = false; $('stop').hidden = false; $('seeList').hidden = true; $('readyText').hidden = true; $('findLine').hidden = false;
     setBar(0);
     renderShare($('scanShare'));
     show('scan');
@@ -803,9 +803,8 @@
     var n = grouped.matched.filter(function (g) { return S.phase1 || (S.doneCo || {})[g.company.id]; }).length;
     $('readyText').hidden = false;
     $('readyText').textContent = n ?
-      plural(n, 'of the big companies on our list has', 'of the big companies on our list have') + ' your details' + (S.phase1 ? '' : ' so far') +
-        '. Start cleaning ' + (n === 1 ? 'it' : 'them') + ' up while we keep looking through the rest.' :
-      S.phase1 ? 'None of the big companies on our list emailed you. We\u2019re still looking through the rest.' : 'Checking the big companies on our list.';
+      plural(n, 'big company has', 'big companies have') + ' your details' + (S.phase1 ? '' : ' so far') + '. Start cleaning up while we check the rest.' :
+      S.phase1 ? 'None of the big companies emailed you. Still checking the rest.' : 'Checking the big companies first.';
     $('seeList').hidden = !n;
     $('seeList').textContent = 'Start cleaning up';
   }
@@ -944,7 +943,8 @@
       text = why + ' after checking ' + checked + '. This list isn’t complete.' +
         (sc.error && !sc.stopped ? ' (' + MAIL() + ' said: ' + String(sc.error.message || 'unknown error').slice(0, 120) + ')' : '');
     }
-    $('findLine').textContent = '';
+    // The scan is over: the running commentary and the "start early" line no longer apply.
+    $('findLine').textContent = ''; $('findLine').hidden = true; $('readyText').hidden = true;
     $('liveDoneText').textContent = text;
     $('liveSpin').hidden = true;
     sc.ended = Date.now();

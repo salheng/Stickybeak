@@ -614,3 +614,108 @@ dialog[open] .provs:last-of-type .prov:nth-child(3){animation-delay:.2s}
 .birdmark{height:34px;width:auto;vertical-align:middle;margin:-4px 10px 0 0}
 .logo a,.top .btn{white-space:nowrap}
 @media (max-width:800px){.birdmark{height:24px;margin-right:7px}.logo{font-size:18px}.top .btn.sm{padding:6px 11px;font-size:14px}.top .wrap{gap:10px}}
+
+
+/* ================= Scan, clean-up, sending and finish =================
+   One card on every screen: hairline border, 14px corners, soft lift.
+   Ink is kept for the one thing that moves you on (the bottom bar, the end of the scan). */
+.rules,.firstfive,.sharebox,.finishbox,.folderbox,.summarybox,.sharefwd,.revoke{background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:var(--lift)}
+.rules,.firstfive,.sharebox,.finishbox{padding:22px 24px}
+.folderbox,.summarybox,.sharefwd,.revoke{padding:14px 18px;margin-top:12px;font-size:15px}
+.revoke.bad{border:2px solid var(--bad)}
+.chip{border-radius:6px}
+.status.ok{border-radius:6px;padding:2px 9px}
+.status:empty{display:none}
+.rulelist select{border-radius:8px}
+
+/* small open-and-close lines share one arrow */
+.replies summary,.summarybox summary,.preview summary,.scanstats summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer}
+.replies summary::-webkit-details-marker,.summarybox summary::-webkit-details-marker,.preview summary::-webkit-details-marker,.scanstats summary::-webkit-details-marker{display:none}
+.replies summary::after,.summarybox summary::after,.preview summary::after,.scanstats summary::after{content:"";flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+.replies details[open]>summary::after,details.replies[open]>summary::after,.summarybox details[open]>summary::after,.preview[open]>summary::after,.scanstats[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+
+/* the connected bar stays one line: the address shortens before the button drops */
+.conn .wrap{flex-wrap:nowrap}
+.conn #connText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conn .link{flex:none;white-space:nowrap}
+
+/* scan */
+.live .livehead{padding:24px 0 20px;box-shadow:0 12px 20px -20px rgb(12 16 15/.4)}
+.live .count{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .22em}
+.live .sub{display:flex;align-items:center;font-size:15px}
+.live .sub .spin{margin-right:8px}
+.live .bar{margin:14px 0 0}
+.live .findline{margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+.live .ready{margin-top:4px;font-size:15px;color:var(--ink)}
+.live .liveacts{margin-top:0}
+.live .liveacts .btn{margin-top:14px}
+.live #scanShare .sharebox{margin-top:24px}
+.grid{margin:24px 0 32px}
+.livedone{background:var(--ink);color:#fff;border:0;border-radius:14px;padding:20px 24px;box-shadow:var(--lift)}
+.livedone .btn{background:var(--keep);border-color:var(--keep);color:var(--ink)}
+.livedone .btn:not(:disabled):hover{background:#fff;border-color:#fff}
+.livedone :focus-visible{outline-color:#fff}
+.scanstats{color:var(--soft)}
+.scanstats summary{display:inline-flex;color:var(--ink)}
+
+/* clean-up */
+.review{padding-top:28px}
+.review .lede,.send .lede,.done .lede{margin-top:14px}
+.scanbanner{border-radius:12px;padding:11px 16px;font-size:15px}
+.signas{margin-top:28px}
+.review .key{margin-top:14px}
+.rules{margin-top:28px}
+.rulelist li{padding:14px 0}
+.rulelist li:last-child{padding-bottom:2px}
+.firstfive{margin-top:16px}
+.firstfive ol{margin-top:12px}
+.group{margin-top:48px}
+.rows .none+.none{border-top:1px solid var(--line)}
+
+/* sending */
+.slist>.note{margin:0;max-width:none;padding:14px 24px;border-bottom:1px solid var(--line)}
+.slist .row{padding:18px 24px;gap:8px 24px;align-items:center}
+.slist .row .err{grid-column:1/-1}
+.slist .row .err:empty{display:none}
+.send .acts{margin-top:24px}
+
+/* finish */
+.done{gap:56px;padding-top:48px}
+.revoke{margin-top:24px}
+.finishbox{margin-top:12px}
+.finishbox .fin .note{margin-top:8px;max-width:none}
+.finishbox .fin .btn{margin-top:12px}
+.finishbox .fin+h2{margin-top:22px}
+.summarybox details{margin-top:6px}
+.summarybox summary{display:inline-flex;font-weight:650}
+.summarybox pre{white-space:pre-wrap;font:inherit;font-size:14px;background:var(--page);border-radius:8px;padding:12px;margin:10px 0 2px}
+.next{margin-top:36px}
+.replies{margin-top:44px}
+.replies>.note{margin:6px 0 16px;max-width:none}
+#replies{border-bottom:1px solid var(--line)}
+.replies details{padding:0}
+.replies summary{justify-content:space-between;padding:14px 8px 14px 2px}
+.replies details[open]{padding-bottom:16px}
+.replies pre{margin:0 0 12px}
+details.replies{margin-top:28px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+details.replies[open]{padding-bottom:16px}
+#sentList h3{font-size:16px;margin:14px 0 8px}
+.done .acts.left{margin-top:28px}
+@media (min-width:801px){.done>div:last-child{position:sticky;top:24px}}
+@media (max-width:600px){
+  .rules,.firstfive,.sharebox,.finishbox{padding:18px}
+  .live .livehead{padding:14px 0 14px}
+  .live .liveacts .btn{margin-top:12px}
+  .livedone{padding:18px}
+  .livedone .btn{width:100%}
+  .slist>.note,.slist .row{padding-left:18px;padding-right:18px}
+  .done{padding-top:28px;gap:40px}
+}
+
+/* nothing spills on the narrowest phones: long addresses wrap, and the three-way choice shares the row */
+.done>div,.slist .row>div,.preview{min-width:0}
+.row .meta,.row .foot .addr,.preview pre,.replies pre,.summarybox pre,.finishbox p{overflow-wrap:anywhere}
+@media (max-width:380px){
+  .row .seg label{flex:1 1 0;min-width:0}
+  .row .seg span{display:grid;place-items:center;height:100%;padding:9px 4px;font-size:13px;line-height:1.2;white-space:normal}
+}

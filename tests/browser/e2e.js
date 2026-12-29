@@ -430,7 +430,7 @@ async function storageEmpty(page) {
     await via(page, '#connect');
     await page.waitForSelector('#seeList:not([hidden])', { timeout: 30000 });
     check(await page.isHidden('#liveDone'), 'known companies ready before the full scan ends');
-    check((await page.textContent('#readyText')).includes('of the big companies on our list have your details'), 'ready message: ' + await page.textContent('#readyText'));
+    check((await page.textContent('#readyText')).includes('big companies have your details'), 'ready message: ' + await page.textContent('#readyText'));
     const firstSweep = log.findIndex(l => l.includes('q=-in%3Achats%20-in%3Adrafts'));
     const firstKnown = log.findIndex(l => /q=(\(|%28)from%3A/.test(l));
     check(firstKnown !== -1 && (firstSweep === -1 || firstKnown < firstSweep), 'our companies are searched before the full sweep');
