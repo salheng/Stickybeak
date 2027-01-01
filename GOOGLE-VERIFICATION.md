@@ -195,3 +195,69 @@ Known gaps in the new video, in case Google comes back:
 - The second consent screen appears over an unrelated search tab, and the first account chooser lists other Google accounts.
 
 For any future recording: pick a company that takes requests by email before pressing Send, stay on the Stickybeak tab during sign-in, use a browser profile with one Google account, and show the Filters page.
+
+## 11. Google's second review: gmail.send not observed (1 January 2027)
+
+Google replied that `gmail.send` "could not be verified as working, as no sent emails were observed in
+our source Gmail account", and asked for the scope to be removed.
+
+Cause: the app only sent to companies found in the signed-in mailbox that take requests by email. A
+near-empty reviewer mailbox ends on "Send 0 emails" (or finds nothing), so the second consent screen
+never appears and nothing is sent. Same failure as the first video (section 10).
+
+What was done:
+
+- Code (commit b279a08, live 1 January): in Gmail mode the review screen has an "Add it from our list"
+  box, open by default when nothing found can be emailed, and the scan-finished button stays visible
+  ("Pick companies yourself") when nothing is found. Picked companies send through Gmail like scanned ones.
+- Live test, 1 January, with a fresh test Gmail account (stickybeak.review.test): scan found Netflix and
+  Google; one request sent to privacy@netflix.com, present in Sent with Netflix's automatic
+  acknowledgement; "Stickybeak" label created; three filters created (the +stickybeak address and one per
+  request reference).
+- The scope was not removed. The reply to Google explains the cause and gives steps that work on any mailbox.
+
+Reply sent to Google:
+
+```text
+Hello,
+
+Thank you for testing Stickybeak (project 407528760650, deletebot-517707).
+
+We have not removed https://www.googleapis.com/auth/gmail.send. Sending the user's reviewed requests
+from their own Gmail address is the app's core feature, and we have found and fixed the reason no sent
+email was observed in your test.
+
+What happened: Stickybeak only sent requests to companies it found in the signed-in mailbox that accept
+privacy requests by email. In a mailbox with little or no company mail, the result was "Send 0 emails",
+so the send permission was never requested and nothing was sent. The scope itself was working.
+
+What we changed (live now at https://trystickybeak.com): users can pick any company from our list and
+send the request from Gmail, whatever the mailbox contains.
+
+To verify gmail.send with any Gmail account:
+1. Open https://trystickybeak.com, press "Connect your email", choose Gmail and grant gmail.readonly.
+   Google's consent screen opens in a pop-up window, so pop-ups must be allowed for the site.
+2. When the scan finishes, press the yellow button to open the list ("See my list" or "Pick companies
+   yourself").
+3. Open "Add it from our list", search for a company marked "Email" (for example Netflix) and press Add.
+4. Type a name under "Sign the emails as". This is required.
+5. Press "Review and send", then "Send 1 email".
+6. On the second consent screen (also a pop-up), leave gmail.send, gmail.labels and
+   gmail.settings.basic ticked and continue.
+7. The page shows "1 email sent". In Gmail, the request is in the Sent folder and carries the
+   "Stickybeak" label. The filters created with gmail.settings.basic are under Settings > Filters and
+   blocked addresses.
+
+Please note that this sends a real privacy request to the chosen company's privacy address.
+
+We ran these steps on the live site on 1 January 2027 with a new Gmail account and confirmed the sent
+request, the label and the filters. We can provide that test account if it helps: [address / password].
+
+We have resubmitted for verification in the Cloud Console with the same four scopes.
+
+Regards,
+[name]
+```
+
+Still open: the video (https://youtu.be/i8LAaOY6THk) predates this change and does not show the pick
+step or the Filters page. Re-record on the test account if Google asks again.
