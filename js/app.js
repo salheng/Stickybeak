@@ -935,7 +935,7 @@
     var text;
     if (sc.complete && !sc.stopped && !sc.error) {
       $('liveSub').textContent = 'All ' + sc.total.toLocaleString('en-AU') + ' emails checked';
-      text = n ? 'That’s everyone we found. Let’s clean it up.' : 'We checked every email and didn’t find any businesses.';
+      text = n ? 'That’s everyone we found. Let’s clean it up.' : 'We checked every email and didn’t find any businesses. You can still pick companies from our list.';
     } else {
       $('liveSub').textContent = checked + ' checked';
       var why = sc.stopped ? 'You stopped the scan' : sc.error && sc.error.code === 'rate' ? MAIL() + ' asked us to stop' : sc.error && sc.error.code === 'auth' ? CO() + ' ended our access' :
@@ -949,8 +949,10 @@
     $('liveSpin').hidden = true;
     sc.ended = Date.now();
     paintScanStats();
-    $('toReview').textContent = sc.complete && !sc.stopped && !sc.error ? 'See my list' : 'See what we found';
-    $('toReview').hidden = !n && !Object.keys(S.senders).length;
+    // Nothing found: the list still opens, so the person can pick companies and send from this mailbox.
+    var nothing = !n && !Object.keys(S.senders).length;
+    $('toReview').textContent = nothing ? 'Pick companies yourself' : sc.complete && !sc.stopped && !sc.error ? 'See my list' : 'See what we found';
+    $('toReview').hidden = false;
     $('liveDone').hidden = false;
     announce(true);
     $('liveAnnounce').textContent = text;
@@ -1017,7 +1019,7 @@
       added.forEach(function (r) { box.appendChild(rowNode(r)); });
       runRules();
       S.lateNote = plural(added.length, 'business', 'businesses') + ' just added at the bottom.';
-      $('revTitle').textContent = plural(S.rows.length + S.noContact.length + S.selfServe.length + S.others.length, 'business', 'businesses') + ' found in your email';
+      $('revTitle').textContent = foundTitle();
       updateDock();
     } else S.lateNote = '';
     paintScanBanner();
@@ -1345,8 +1347,8 @@
   function rowById(id) { return S.rows.filter(function (r) { return r.id === id; })[0]; }
 
   function renderReview() {
-    var total = S.rows.length + S.noContact.length + S.selfServe.length;
-    $('revTitle').textContent = S.mode === 'manual' ? 'Choose what each company keeps' : plural(total + S.others.length, 'business', 'businesses') + ' found in your email';
+    $('revTitle').textContent = S.mode === 'manual' ? 'Choose what each company keeps' : foundTitle();
+    $('revLede').textContent = S.mode === 'gmail' && !S.rows.length ? 'Pick the companies you want to ask from our list below.' : 'We\u2019ve picked a starting point for each one. Change anything you like.';
     $('hibpCredit').hidden = S.mode !== 'gmail';
     if (S.mode === 'gmail' && S.scan) paintScanBanner(); else $('scanBanner').hidden = true;
     $('rName').value = S.user.name;
@@ -1355,10 +1357,11 @@
     if (S.mode === 'manual') g.appendChild(el('p', null, el('button', { class: 'link', text: 'Back to the list', onclick: function () { show('pick'); } })));
     if (S.mode === 'gmail') g.appendChild(rulesNode());
     g.appendChild(firstFiveNode());
+    if (S.mode === 'gmail') g.appendChild(addCoNode());
     GROUPS.forEach(function (gr) {
       var rows = S.rows.filter(function (r) { return r.group === gr[0] && !r.late; });
       if (!rows.length) return;
-      g.appendChild(el('section', { class: 'group' }, headMore('h2', null, gr[1], gr[2]),
+      g.appendChild(el('section', { class: 'group', 'data-group': gr[0] }, headMore('h2', null, gr[1], gr[2]),
         el('div', { class: 'rows' }, rows.map(rowNode))));
     });
     if (S.mode !== 'manual' && S.selfServe.length) {
@@ -1389,7 +1392,71 @@
     if (S.mode === 'gmail' && S.people) g.appendChild(el('p', { class: 'note', text: 'We left out ' + plural(S.people, 'person', 'people') + ', like friends and family. We never suggest emailing them.' }));
     if (S.mode === 'gmail') runRules();
     else S.rows.forEach(function (r) { updateRow(rowEl(r.id)); });
+    if (S.mode === 'gmail') paintAddList();
     updateDock();
+  }
+
+  function foundTitle() {
+    var n = S.rows.filter(function (r) { return !r.added; }).length + S.noContact.length + S.selfServe.length + S.others.length;
+    return n ? plural(n, 'business', 'businesses') + ' found in your email' : 'No businesses found in your email';
+  }
+
+  /* ---------- Add a company the scan didn't find ---------- */
+
+  // A mailbox with no email from a company can still ask it. The person picks from our list,
+  // and the request goes from their own mailbox like the rest. Open from the start when nothing found can be emailed.
+  var ADD_SHOWN = 8;
+  function addCoNode() {
+    var sendable = S.rows.some(function (r) { return r.company.privacyEmail; });
+    var search = el('input', { id: 'addSearch', type: 'search', autocomplete: 'off', oninput: paintAddList });
+    return el('details', { class: 'addco', id: 'addCo', open: !sendable },
+      el('summary', { text: S.rows.length ? 'Missing a company? Add it from our list' : 'Pick companies from our list' }),
+      el('p', { class: 'note', text: 'You can ask any company on our list, even if we found no email from them. We write the request and send it from your ' + MAIL() + ', like the others.' }),
+      el('div', { class: 'field search' }, el('label', { for: 'addSearch', text: 'Search companies' }), search, el('small', { id: 'addCount', role: 'status' })),
+      el('div', { class: 'rows addlist', id: 'addList' }));
+  }
+  function paintAddList() {
+    var box = $('addList');
+    if (!box) return;
+    var q = $('addSearch').value.trim().toLowerCase(), have = {}, place = {};
+    S.rows.forEach(function (r) { have[r.id] = true; });
+    S.companies.forEach(function (c, i) { place[c.id] = i; });
+    var list = S.companies.filter(function (c) {
+      return contactable(c) && !have[c.id] && (!q || c.name.toLowerCase().indexOf(q) !== -1 || c.type.toLowerCase().indexOf(q) !== -1 ||
+        (c.domains || []).some(function (d) { return d.indexOf(q) !== -1; }));
+    });
+    // Ones we can email for the person first, then the list's own order: the best-known are at the top of it.
+    list.sort(function (a, b) { return (!!b.privacyEmail - !!a.privacyEmail) || place[a.id] - place[b.id]; });
+    clear(box);
+    box.hidden = !list.length;
+    list.slice(0, ADD_SHOWN).forEach(function (c) {
+      // Not a .row: those are the businesses on the person's list, and the page walks them by that class.
+      box.appendChild(el('div', { class: 'addrow', 'data-add': c.id },
+        el('div', { class: 'co' }, markNode(c), el('div', null, el('strong', { text: c.name }), el('p', { class: 'meta', text: c.type }))),
+        el('span', { class: 'tagpill' + (c.sensitive ? ' off' : ''), text: c.sensitive ? 'Usually skipped' : c.privacyEmail ? 'Email' : 'Web form' }),
+        el('button', { class: 'btn alt sm', type: 'button', 'aria-label': 'Add ' + c.name, text: 'Add', onclick: function () { addCompany(c); } })));
+    });
+    $('addCount').textContent = !list.length ? (q ? 'No match on our list.' : '') :
+      list.length > ADD_SHOWN ? 'Showing ' + ADD_SHOWN + ' of ' + list.length.toLocaleString('en-AU') + '. Search by name to find the rest.' : '';
+  }
+  function addCompany(c) {
+    if (rowById(c.id)) return;
+    var group = c.sensitive ? 'safe' : 'picked';
+    var r = { id: c.id, company: c, group: group, choice: DB.DEFAULT_CHOICE[group], pick: DB.DEFAULT_CHOICE[group], added: true, manual: true,
+      count: 0, docs: [], first: 0, last: 0, meta: c.type + ' \u00b7 added by you', info: { scanned: true, name: '', member: '' } };
+    S.rows.push(r);
+    var sec = document.querySelector('#groups section[data-group="' + group + '"]');
+    if (!sec) {
+      var gr = GROUPS.filter(function (x) { return x[0] === group; })[0];
+      sec = el('section', { class: 'group', 'data-group': group }, headMore('h2', null, gr[1], gr[2]), el('div', { class: 'rows' }));
+      $('addCo').after(sec);
+    }
+    sec.querySelector('.rows').appendChild(rowNode(r));
+    updateRow(rowEl(r.id));
+    $('revLede').textContent = 'We\u2019ve picked a starting point for each one. Change anything you like.';
+    updateDock();
+    paintAddList();
+    $('addCount').textContent = c.name + ' added to your list below.';
   }
 
   function rowEl(id) { return document.querySelector('#groups .row[data-id="' + CSS.escape(id) + '"]'); }

@@ -317,7 +317,7 @@
   function ruleExempt(row) {
     // A rule never selects a business whose address we wouldn't select ourselves.
     var doubtful = row.contact && row.contact.status !== 'ready' && !row.addressEdited;
-    return !!(row.manual || doubtful || (row.company && row.company.sensitive) || row.group === 'safe' || row.group === 'notsure');
+    return !!(row.manual || doubtful || (row.company && row.company.sensitive) || row.group === 'safe' || row.group === 'notsure' || row.group === 'picked');
   }
   // The rule that decides this row, or null.
   function ruleFor(row, rules, now) {

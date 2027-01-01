@@ -829,6 +829,43 @@ async function storageEmpty(page) {
     await ctx.close();
   }
 
+  /* ---------- A mailbox with nothing to email: pick from our list, send from Gmail ---------- */
+  {
+    // Only Google's own welcome email, like a brand-new account. Google takes requests by web form, so the scan finds nothing to email.
+    const log = [], box = new FakeBox([{ id: 'g1', from: 'Google <no-reply@accounts.google.com>', to: 'Alex Nguyen <alex@example.com>', subject: 'Welcome to your new account', date: NOW - DAY, body: '', attachments: [] }], { email: 'alex@example.com' });
+    const { page, errors, ctx } = await newPage(browser, { config: Object.assign({}, cfgBase, { SENDING_ENABLED: true }) });
+    await mockGoogle(page, box, log);
+    await page.goto(BASE);
+    await page.waitForFunction(() => window.google && window.google.accounts);
+    await via(page, '#connect');
+    await page.waitForSelector('#liveDone:not([hidden])', { timeout: 60000 });
+    check(await page.isVisible('#toReview'), 'near-empty mailbox: the list still opens');
+    await page.click('#toReview');
+    await page.waitForSelector('#review:not([hidden])');
+    check(await page.$eval('#addCo', d => d.open), 'pick-from-our-list box is open when nothing found can be emailed');
+    check(await page.$$eval('#addList .addrow', a => a.length) === 8, 'suggestions shown before searching');
+    await page.fill('#addSearch', 'netflix');
+    await page.click('#addList .addrow[data-add="netflix"] button');
+    check(await page.isVisible('#groups .row[data-id="netflix"]') && (await page.$$eval('#groups h2', a => a.map(x => x.textContent))).includes('Companies you picked'), 'picked company joins the list');
+    check(await page.$('#addList .addrow[data-add="netflix"]') === null, 'picked company leaves the suggestions');
+    // Typing a name repaints every row on the list; the suggestions must not be mistaken for them.
+    await page.fill('#addSearch', '');
+    await page.fill('#rName', 'Alex');
+    await page.click('#usePicks');
+    check(await page.$eval('.row[data-id="netflix"] input[value="strip"]', i => i.checked), 'Use our picks keeps a picked company selected');
+    await page.fill('#rName', 'Alex Nguyen');
+    await page.screenshot({ path: SHOTS + '/9-empty-mailbox-pick.png', fullPage: true });
+    await page.click('#toConfirm');
+    check((await page.textContent('#confSend')) === 'Send 1 email', 'confirm offers to send: ' + await page.textContent('#confSend'));
+    await page.click('#confSend');
+    await page.waitForFunction(() => /^Sent/.test(document.getElementById('sendTitle').textContent), null, { timeout: 20000 });
+    const asked = await page.evaluate(() => __gis.requested);
+    check(asked.some(s => s.includes('gmail.send')), 'send permission was asked for');
+    check(box.sent.length === 1 && /^To: privacy@netflix\.com/m.test(box.sent[0].raw) && /^Subject: .+/m.test(box.sent[0].raw), 'one request sent from Gmail to the picked company');
+    check(errors.length === 0, 'empty mailbox console errors: ' + errors.join(' / '));
+    await ctx.close();
+  }
+
   await browser.close();
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures ? 1 : 0);
