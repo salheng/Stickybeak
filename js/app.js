@@ -1803,9 +1803,7 @@
       'First we set up your ' + FOLDER + ' folder in Gmail, so replies skip your inbox.' }));
     S.queue.items.forEach(function (e) { box.appendChild(sendRow(e)); });
     formRows.forEach(function (r) { box.appendChild(manualRow(r)); });
-    $('sendTitle').textContent = S.dryRun ? 'What would be sent' : DEMO ? 'Sending (demo)' : 'Sending from your ' + MAIL();
-    $('sendLede').textContent = S.dryRun ? 'Sending is switched off in this build. Each email below shows exactly what would have gone. Nothing was sent.' :
-      'One at a time. Keep this page open until it finishes.';
+    paintSendTitle(false);
     show('send');
 
     if (S.dryRun || DEMO || !items.length) { S.folder = S.dryRun ? { dry: true } : DEMO ? { demo: true } : null; runQueue(); }
@@ -1918,9 +1916,31 @@
     sendClient.requestAccessToken();
   }
 
+  // The heading says what is happening now: sending while the queue runs, sent once it has finished.
+  function paintSendTitle(finished) {
+    if (S.dryRun) {
+      $('sendTitle').textContent = 'What would be sent';
+      $('sendLede').textContent = 'Sending is switched off in this build. Each email below shows exactly what would have gone. Nothing was sent.';
+      return;
+    }
+    var c = S.queue ? S.queue.counts() : { sent: 0, failed: 0, unknown: 0 }, total = S.queue ? S.queue.items.length : 0;
+    var where = DEMO ? ' (demo)' : ' from your ' + MAIL();
+    if (!finished || !total) {
+      $('sendTitle').textContent = 'Sending' + where;
+      $('sendLede').textContent = 'One at a time. Keep this page open until it finishes.';
+    } else if (c.failed || c.unknown) { // some didn't go, or we can't tell: the rows and the note below say which
+      $('sendTitle').textContent = c.sent + ' of ' + total + ' sent';
+      $('sendLede').textContent = '';
+    } else {
+      $('sendTitle').textContent = 'Sent' + where;
+      $('sendLede').textContent = plural(c.sent, 'email', 'emails') + ' sent.';
+    }
+  }
+
   function runQueue() {
     $('sendErr').textContent = '';
     setSendButtons();
+    paintSendTitle(false);
     S.queue.run(function (e) {
       if (e.status === 'sent' || e.status === 'unknown') S.sentKeys[e.key] = true;
       paintSendRow(e);
@@ -1928,6 +1948,7 @@
     }).then(function () {
       var c = S.queue.counts();
       setSendButtons();
+      paintSendTitle(true);
       if (!c.failed) watchThenRevoke();
       else $('sendErr').textContent = plural(c.failed, 'email was', 'emails were') + " not sent. You can try those again. Emails that went, or might have, won't be sent twice.";
     });

@@ -719,3 +719,4 @@ details.replies[open]{padding-bottom:16px}
   .row .seg label{flex:1 1 0;min-width:0}
   .row .seg span{display:grid;place-items:center;height:100%;padding:9px 4px;font-size:13px;line-height:1.2;white-space:normal}
 }
+.lede:empty{display:none}

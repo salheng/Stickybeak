@@ -198,7 +198,7 @@ const cfg = { GOOGLE_CLIENT_ID: '', MICROSOFT_CLIENT_ID: '00000000-test', SENDIN
     await page.waitForSelector('#send:not([hidden])');
     await page.waitForFunction(() => !document.querySelector('#toDone').disabled && DBApp.state().queue && !DBApp.state().queue.running && DBApp.state().queue.counts().sent > 0, null, { timeout: 30000 });
     check(auth.asked[1] === 'User.Read Mail.Read Mail.Send', 'send access asked only at send time');
-    check((await page.textContent('#sendTitle')) === 'Sending from your Outlook', 'send title');
+    check((await page.textContent('#sendTitle')) === 'Sent from your Outlook', 'send title once sending is done');
     check(await page.$('#folderNote') === null, 'no folder promise on Outlook');
     check(graph.sent.length === n && n > 0, 'one send per company: ' + graph.sent.length + ' vs ' + n);
     check(graph.sent.every(r => /^To: me@example\.net\r$/m.test(r)), 'every email goes to the test address');
